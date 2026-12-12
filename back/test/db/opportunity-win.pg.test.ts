@@ -181,6 +181,8 @@ describe.skipIf(!pgDsn)('winning an opportunity: evidence, orders per distributo
         expect(first.status).toBe(200);
         expect(await win(seller, deal.id, input, key)).toEqual(first);
         expect(await orderCount(deal.id)).toBe(1);
+        expect((await ops.query(`SELECT count(*)::int AS total FROM sales_order_items i
+            JOIN sales_orders o ON o.id = i.sales_order_id WHERE o.deal_id = $1`, [deal.id])).rows[0].total).toBe(1);
         expect(await stored(deal.id)).toMatchObject({ stage: 'won', won_at: clock, owner_id: seller.userId,
             billing_type: 'indirect', closing_evidence_file_id: input.evidence_file_id });
         const next = deal.revision + 1;

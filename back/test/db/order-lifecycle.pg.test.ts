@@ -8,6 +8,7 @@ import type { ManualOrderInput, OrderRecord } from '../../src/contracts/order';
 import { createActorDatabase, type Actor } from '../../src/db/actor';
 import { createOrdersService } from '../../src/services/OrderService';
 import { createDistributorOrderService } from '../../src/services/DistributorOrderService';
+import fixture from '../../../test/fixtures/characterization/closing/manual-order-cases.json';
 import { pgDsn, useFoundationDatabase } from './pg-harness';
 
 describe.skipIf(!pgDsn)('order lifecycle: transitions, manual orders, drafts and RLS (Story 8.1)', () => {
@@ -96,6 +97,38 @@ describe.skipIf(!pgDsn)('order lifecycle: transitions, manual orders, drafts and
         expect((await call(admin, 'createSalesOrder', [input({ deal_id: deal, distributor_id: distributor })])).status).toBe(200);
         const audit = await fixtures.query(`SELECT action, actor_id FROM audit_events WHERE entity_id=$1`, [first.body.data.id]);
         expect(audit.rows).toEqual([{ action: 'order.created_manually', actor_id: admin.userId }]);
+    });
+
+    // Cases Story 1.2 froze for crm_create_order_atomic. The back now calculates the total from whole cents, so a
+    // declared total and a fraction of a cent are refused at the contract instead of being compared or stored.
+    const characterizedItems = (items: (typeof fixture.validCases)[number]['items']) => items.map(item => ({
+        name: item.product_name, sku: item.product_sku, quantity: item.quantity,
+        unit_price_cents: item.unit_price * 100, unit_cost_cents: item.cost * 100,
+    }));
+    const [exactCase, subCentCase] = fixture.validCases;
+
+    it(`keeps the characterized multi-item total and refuses the same key with other data: ${exactCase.id}`, async () => {
+        const key = randomUUID();
+        const order = input({ items: characterizedItems(exactCase.items).map(item => ({ ...item,
+            unit_price_cents: Math.round(item.unit_price_cents), unit_cost_cents: Math.round(item.unit_cost_cents) })) });
+        const created = await call(admin, 'createSalesOrder', [order], key);
+        expect(created).toMatchObject({ status: 200, body: { data: { status: exactCase.expectedStatus,
+            billing_entity: exactCase.billingEntity, total_cents: Math.round(exactCase.expectedPersistedTotalValue * 100) } } });
+        expect(created.body.data.items).toHaveLength(exactCase.expectedItemCount);
+        expect(Number((await stored(created.body.data.id)).total)).toBe(exactCase.expectedPersistedTotalValue);
+        expect(await call(admin, 'createSalesOrder', [{ ...order, billing_entity: 'distributor' }], key))
+            .toMatchObject({ status: 409, body: { error: { code: 'CRM_CONFLICT' } } });
+    });
+
+    it('refuses a fraction of a cent and a total declared by the client', async () => {
+        const [mismatch] = fixture.rejectedCases;
+        for (const refused of [
+            input({ items: characterizedItems(subCentCase.items) }),
+            { ...input({ items: characterizedItems(mismatch.items) }), total_value: mismatch.declaredTotalValue },
+        ]) {
+            expect(await call(admin, 'createSalesOrder', [refused]))
+                .toMatchObject({ status: 400, body: { error: { code: 'CRM_VALIDATION' } } });
+        }
     });
 
     it('lets only the Admin create outside a closing', async () => {
