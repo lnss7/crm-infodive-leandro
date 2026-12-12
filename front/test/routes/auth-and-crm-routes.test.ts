@@ -99,8 +99,6 @@ function jsonRequest(url: string, body: unknown, method = 'POST'): Request {
 describe('auth API routes', () => {
     beforeEach(() => {
         vi.resetAllMocks();
-        vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', 'https://example.supabase.co');
-        vi.stubEnv('NEXT_PUBLIC_SUPABASE_ANON_KEY', 'anon-key-value');
         mocks.cookieGetAll.mockReturnValue([]);
         mocks.headerGet.mockReturnValue(null);
         mocks.requireSessionContext.mockResolvedValue(TEST_CTX);

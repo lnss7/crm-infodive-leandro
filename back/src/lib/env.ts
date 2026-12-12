@@ -294,7 +294,7 @@ export function parseMigratorEnv(
     return parseWithSchema('migrator', migratorEnvSchema, rawEnv);
 }
 
-/** Independent of the new database: the current RPC still runs on Supabase. */
+/** Independent of the database: only the allowed origin of the CRM API. */
 export function parseRpcEnv(rawEnv: Record<string, string | undefined> = process.env) {
     return parseWithSchema('rpc', rpcEnvSchema, rawEnv);
 }

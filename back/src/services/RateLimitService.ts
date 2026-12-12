@@ -22,7 +22,7 @@ export function readTrustedClientIp(request: Request, trustedProxy: 'none' | 've
 
 type Counter = typeof consumeRateLimit;
 
-/** Ready for Story 4.1 before provider login; the Supabase login is unchanged. */
+/** Counts login attempts per client and rejects once the limit is reached. */
 export async function enforceLoginRateLimit(request: Request, counter: Counter = consumeRateLimit): Promise<void> {
     const env = parseRequestProtectionEnv();
     const ip = readTrustedClientIp(request, env.CRM_TRUSTED_PROXY);

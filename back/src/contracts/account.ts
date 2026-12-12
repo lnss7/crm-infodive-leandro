@@ -56,7 +56,6 @@ export interface Account {
     id: string;
     organization_id: string;
     revision?: number;
-    aggregate_revision?: string; // Legado Supabase; mantido até o porte dos demais consumidores.
     name: string;
     cnpj: string;
     ie: string;

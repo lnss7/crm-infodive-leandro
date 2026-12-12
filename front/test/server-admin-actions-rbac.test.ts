@@ -6,7 +6,6 @@ const mocked = vi.hoisted(() => ({
   requireSessionContext: vi.fn(),
   requireRequestActor: vi.fn(),
   withActor: vi.fn(),
-  createAdminClient: vi.fn(),
   profileSelf: {
     updateMyProfile:vi.fn(),
   },
@@ -17,7 +16,6 @@ vi.mock('@crm/back/lib/auth-server',()=>({requireSessionContext:mocked.requireSe
 vi.mock('@crm/back/lib/request-actor',()=>({requireRequestActor:mocked.requireRequestActor}));
 vi.mock('@crm/back/db/actor',()=>({withActor:mocked.withActor}));
 vi.mock('@crm/back/repositories/profiles-repository',()=>({findProfileById:vi.fn()}));
-vi.mock('@crm/back/lib/supabase/admin',()=>({createAdminClient:mocked.createAdminClient}));
 vi.mock('@crm/back/services/ProfileSelfService',()=>({createProfileSelfService:()=>mocked.profileSelf}));
 vi.mock('next/cache',()=>({revalidatePath:vi.fn()}));
 
@@ -39,7 +37,6 @@ describe('direct Server Action RBAC, not UI hiding',()=>{
   it('requires a new-database Actor for organization writes instead of using the legacy session', async () => {
     await expect(settings.saveOrgSettings({ name: 'Synthetic Organization', revision: 0 }))
       .rejects.toMatchObject({ code: 'CRM_UNAUTHENTICATED' });
-    expect(mocked.createAdminClient).not.toHaveBeenCalled();
   });
 
   it('requires a new-database Actor for every price-list RPC before any transaction',async ()=>{
@@ -64,7 +61,6 @@ describe('direct Server Action RBAC, not UI hiding',()=>{
       vi.unstubAllEnvs();
     }
     expect(mocked.withActor).not.toHaveBeenCalled();
-    expect(mocked.createAdminClient).not.toHaveBeenCalled();
   });
 
   it('allows a genuine own-profile edit through the new-database actor',async ()=>{

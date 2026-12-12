@@ -11,10 +11,10 @@ back/                 @crm/back: domínio e regras de negócio (TypeScript, sem 
   src/api/            handlers por domínio, expostos via RPC (rpc-handler.ts)
   src/services/       regras de negócio e acesso a dados
   src/contracts/      tipos e funções puras compartilhadas com o front
-  src/lib/            infraestrutura: sessão, autorização, auditoria, telemetria, Supabase
+  src/lib/            infraestrutura: sessão, autorização, auditoria, telemetria, banco
   src/pdf/            documentos gerados no servidor (@react-pdf)
   assets/             imagens e templates usados pelo servidor
-  supabase/migrations/  migrations SQL versionadas
+  db/migrations/      migrations SQL versionadas (drizzle-kit)
   scripts/            ferramentas de operação (rodam manualmente, nunca no app)
   test/               testes do back (Vitest)
 front/                @crm/front: Next.js 16 (App Router) + React 19 + Tailwind 4
@@ -23,7 +23,7 @@ front/                @crm/front: Next.js 16 (App Router) + React 19 + Tailwind 
   src/components/     componentes de UI
   src/design-system/  tokens e primitivas visuais (tokens.css é a fonte única de cores, tipografia e raios)
   test/               testes do front (Vitest + Testing Library)
-test/e2e/             E2E autenticado contra o app real (Playwright + Supabase local)
+test/e2e/             E2E autenticado contra o app real (Playwright + Postgres local)
 test/fixtures/sql/    schema e dados sintéticos usados pelos testes e pelo CI
 .github/workflows/    CI
 ```
@@ -32,7 +32,7 @@ test/fixtures/sql/    schema e dados sintéticos usados pelos testes e pelo CI
 
 ```text
 componente -> front/src/api-clients/<domínio>.ts -> front/src/app/api/crm/<domínio>/route.ts
-          -> back/src/api/<domínio>.ts -> back/src/services/<Domínio>Service.ts -> Supabase
+          -> back/src/api/<domínio>.ts -> back/src/services/<Domínio>Service.ts -> Postgres
 ```
 
 - Regra de negócio, cálculo financeiro, permissão e validação ficam no **back**. Nunca em componente React nem em `route.ts`.
@@ -44,16 +44,16 @@ componente -> front/src/api-clients/<domínio>.ts -> front/src/app/api/crm/<dom�
 
 - **Isolamento por organização:** toda consulta e escrita filtra por `organization_id` da sessão. Nunca confie em `organization_id`, `user_id` ou papel vindos do cliente.
 - **Autorização no servidor:** use `back/src/lib/server-authorization.ts` e `auth-server.ts`. Esconder um botão não conta como proteção.
-- **Segredos:** `SUPABASE_SERVICE_ROLE_KEY` e qualquer chave de API só existem no servidor. Prefixo `NEXT_PUBLIC_` só para valores públicos. Toda variável nova entra em `.env.example` com valor fictício.
+- **Segredos:** senhas dos papéis do banco e qualquer chave de API só existem no servidor. Prefixo `NEXT_PUBLIC_` só para valores públicos. Toda variável nova entra em `.env.example` com valor fictício.
 - Nunca coloque segredo, token, senha, e-mail ou dado de cliente em código, log, teste, fixture, commit ou descrição de PR.
 - Logs operacionais passam por `back/src/lib/operational-telemetry.ts`. `console.log` não entra em commit.
 - IA externa (Gemini etc.) só pelos caminhos já protegidos por `external-ai-policy.ts` e pelas flags `CRM_ALLOW_EXTERNAL_*`.
 
-## 4. Banco de dados (Supabase / PostgreSQL)
+## 4. Banco de dados (PostgreSQL)
 
-- Mudança de schema = **migration nova** em `back/supabase/migrations/`, criada com `supabase migration new <nome>`. Nunca edite uma migration já aplicada.
+- Mudança de schema = **migration nova** em `back/db/migrations/`, criada com `npm run db:generate` (drizzle-kit). Nunca edite uma migration já aplicada.
 - Toda tabela nova tem RLS habilitado, com policy por organização e grants mínimos.
-- O agente **nunca** aplica migration, roda SQL ou altera dados num banco hospedado (produção ou preview). Ele só testa no Supabase local ou no Postgres descartável do CI.
+- O agente **nunca** aplica migration, roda SQL ou altera dados num banco hospedado (produção ou preview). Ele só testa no Postgres local ou no Postgres descartável do CI.
 - Antes de criar ou alterar uma migration, leia `docs/OPERATIONS.md`: o histórico de produção não bate 1:1 com o repositório.
 
 ## 5. Front e design system

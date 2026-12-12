@@ -2,21 +2,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocked = vi.hoisted(() => ({
     requireSessionContext: vi.fn(),
-    createAdminClient: vi.fn(),
 }));
 
 vi.mock('../../src/lib/auth-server', () => ({
     requireSessionContext: mocked.requireSessionContext,
 }));
 
-vi.mock('../../src/lib/supabase/admin', () => ({
-    createAdminClient: mocked.createAdminClient,
-}));
-
 import { getSessionSecret } from '../../src/lib/session-secret';
 import { createDomainRpcHandler } from '../../src/api/rpc-handler';
 import { CrmApiError } from '../../src/contracts/api-rpc';
-import { getAdminDb } from '../../src/lib/supabase/context';
 
 const VALID_SECRET = '0123456789abcdef0123456789abcdef0123456789abcdef';
 const ENTITY = '22222222-2222-4222-8222-222222222222';
@@ -133,22 +127,5 @@ describe('createDomainRpcHandler dispatch and status classification', () => {
             }),
         );
         expect(conflictRes.status).toBe(409);
-    });
-});
-
-describe('supabase context factory', () => {
-    beforeEach(() => {
-        vi.resetAllMocks();
-        vi.unstubAllEnvs();
-    });
-
-    afterEach(() => {
-        vi.unstubAllEnvs();
-    });
-
-    it('delegates getAdminDb() to createAdminClient()', () => {
-        const fakeAdmin = { from: vi.fn() };
-        mocked.createAdminClient.mockReturnValue(fakeAdmin);
-        expect(getAdminDb()).toBe(fakeAdmin);
     });
 });

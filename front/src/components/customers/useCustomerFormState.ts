@@ -125,7 +125,7 @@ export function useCustomerFormState({
     );
     const [newTag, setNewTag] = useState('');
 
-    const resetKey = `${open ? 'open' : 'closed'}:${customer?.id ?? 'new'}:${customer?.revision ?? ''}:${customer?.aggregate_revision ?? ''}`;
+    const resetKey = `${open ? 'open' : 'closed'}:${customer?.id ?? 'new'}:${customer?.revision ?? ''}`;
     const [syncedKey, setSyncedKey] = useState(resetKey);
     if (syncedKey !== resetKey) {
         setSyncedKey(resetKey);

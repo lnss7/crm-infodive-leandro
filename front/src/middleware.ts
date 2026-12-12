@@ -114,7 +114,6 @@ export async function middleware(request: NextRequest) {
 
     // Strip any legacy or client-spoofed identity/token headers (FR-2).
     const requestHeaders = new Headers(request.headers);
-    requestHeaders.delete('x-supabase-token');
     requestHeaders.delete('x-user-id');
 
     return NextResponse.next({

@@ -16,7 +16,7 @@ Follow-up after baseline 81763ef2 and prepared Vitest import correction 76600a00
 
 Prevention: add an AST test that requires the explicit control role for all native text fields and selects, and move focused computed typography checks of eight real shared primitives into the synthetic browser preflight. Keep existing authenticated QA and accessibility assertions; extend synthetic preflight to tablet and verify keyboard/forced colors. Local AST assertion checked all 94 native controls; syntax checked 44 TS/TSX files, E2E script syntax, diff check, five source guard tests and zero categorized inventory passed. Isolated Chromium using actual candidate CSS and probe on HTML representatives passed eight type tuples in all six viewport/theme combinations, keyboard selection, no duplicate arrow, monospaced modifier, forced-colors fallback and negative override detection. These are local isolated tests, NOT the full React fixture or integrated CI; npm dependencies remain unavailable locally. Exact successor CI, authenticated 22-route QA, PDF regression and visual review are required.
 
-Keep the work in the same consolidated PR #228. Preserve any in-progress authenticated baseline run and collect its evidence before fast-forwarding to the prepared successor; do not transfer acceptance from another SHA. No changes to production, Supabase, migrations, prices, data, secrets or merge. P1 visual acceptance remains open.
+Keep the work in the same consolidated PR #228. Preserve any in-progress authenticated baseline run and collect its evidence before fast-forwarding to the prepared successor; do not transfer acceptance from another SHA. No changes to production, the database, migrations, prices, data, secrets or merge. P1 visual acceptance remains open.
 
 ## 2026-12-01 — PR #228 runtime typography ownership and native select
 
@@ -93,4 +93,4 @@ All acceptance is SHA-bound. The candidate bf71c217 failed TypeScript and the ac
 ### Status and exclusions
 This initial core does NOT mean all legacy screens are migrated. The new guard prevents INCREASES while the reporter exposes remaining debt. Never declare global completion from these core files or from a green CI run alone.
 
-This change is source-controlled configuration. It does NOT implement a production-facing theme editor, per-tenant runtime CSS overrides, any new Supabase setting, or new font-file licensing. Those need a separate gated implementation with validation and rollback.
+This change is source-controlled configuration. It does NOT implement a production-facing theme editor, per-tenant runtime CSS overrides, any new organization setting, or new font-file licensing. Those need a separate gated implementation with validation and rollback.

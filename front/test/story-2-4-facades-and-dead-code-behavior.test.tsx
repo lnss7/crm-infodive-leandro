@@ -13,7 +13,8 @@ const mocks = vi.hoisted(() => ({
     setTheme: vi.fn(),
     saveOrgSettings: vi.fn(),
     getOrganization: vi.fn(),
-    requirePermission: vi.fn(),
+    requireRequestActor: vi.fn(),
+    requireActorPermission: vi.fn(),
     readOperationalReadiness: vi.fn(),
     redirect: vi.fn(),
 }));
@@ -83,7 +84,10 @@ vi.mock('@/components/settings/AuditLogTab', () => ({
 }));
 
 vi.mock('@crm/back/lib/server-authorization', () => ({
-    requirePermission: mocks.requirePermission,
+    requireActorPermission: mocks.requireActorPermission,
+}));
+vi.mock('@crm/back/lib/request-actor', () => ({
+    requireRequestActor: mocks.requireRequestActor,
 }));
 
 vi.mock('@crm/back/lib/operational-readiness', () => ({
@@ -248,31 +252,32 @@ describe('Story 2.4 — Facades, legacy redirects, and dead code removed', () =>
     });
 
     it('keeps /api/health responding with 403 for unauthorized, 200 when ready, and 503 when degraded', async () => {
-        mocks.requirePermission.mockRejectedValueOnce(new Error('Forbidden'));
+        const adminActor = { userId: 'user-1', organizationId: 'org-1', role: 'admin' };
+        mocks.requireRequestActor.mockResolvedValue(adminActor);
+        mocks.requireActorPermission.mockImplementationOnce(() => { throw new Error('Forbidden'); });
         const denied = await getHealthRoute();
         expect(denied.status).toBe(403);
         expect(denied.headers.get('cache-control')).toBe('private, no-store');
         expect(await denied.json()).toEqual({ error: 'Acesso negado.' });
+        expect(mocks.readOperationalReadiness).not.toHaveBeenCalled();
 
-        const adminContext = { userId: 'user-1', organizationId: 'org-1', role: 'admin' };
-        mocks.requirePermission.mockResolvedValueOnce(adminContext);
         mocks.readOperationalReadiness.mockResolvedValueOnce({
             status: 'ready',
-            checks: { database: 'ok' },
+            checks: { database: 'ok', organization: 'ok' },
         });
         const ready = await getHealthRoute();
         expect(ready.status).toBe(200);
         expect(ready.headers.get('cache-control')).toBe('private, no-store');
-        expect(await ready.json()).toEqual({ status: 'ready', checks: { database: 'ok' } });
-        expect(mocks.readOperationalReadiness).toHaveBeenCalledWith(adminContext);
+        expect(await ready.json()).toEqual({ status: 'ready', checks: { database: 'ok', organization: 'ok' } });
+        expect(mocks.requireActorPermission).toHaveBeenLastCalledWith(adminActor, 'audit:view', { organizationId: 'org-1' });
+        expect(mocks.readOperationalReadiness).toHaveBeenCalledWith(adminActor);
 
-        mocks.requirePermission.mockResolvedValueOnce(adminContext);
         mocks.readOperationalReadiness.mockResolvedValueOnce({
-            status: 'degraded',
-            checks: { database: 'error' },
+            status: 'unavailable',
+            checks: { database: 'ok', organization: 'unavailable' },
         });
         const degraded = await getHealthRoute();
         expect(degraded.status).toBe(503);
-        expect(await degraded.json()).toEqual({ status: 'degraded', checks: { database: 'error' } });
+        expect(await degraded.json()).toEqual({ status: 'unavailable', checks: { database: 'ok', organization: 'unavailable' } });
     });
 });

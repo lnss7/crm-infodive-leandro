@@ -53,25 +53,4 @@ describe('authenticated E2E smoke behavioral guards', () => {
         expect(runCheck({ meta: { ...record.meta, githubCommitSha: 'b'.repeat(40) } })).not.toBe(0);
         expect(runCheck({ project: { id: 'prj_production' } })).not.toBe(0);
     });
-
-    it('blocks QA auth provisioning when isolation or approved QA project is missing', () => {
-        const result = spawnSync(process.execPath, ['test/e2e/provision-qa-auth.mjs'], {
-            cwd: repoRoot,
-            env: {},
-            encoding: 'utf8',
-        });
-        expect(result.status).toBe(2);
-        expect(result.stderr).toContain('CRM_QA_AUTH_PROVISION=BLOCKED: ISOLATION_NOT_APPROVED');
-
-        const missingApproved = spawnSync(process.execPath, ['test/e2e/provision-qa-auth.mjs'], {
-            cwd: repoRoot,
-            env: {
-                CRM_B4_BACKEND_ISOLATED: 'true',
-                CRM_B4_SUPABASE_URL: 'https://qa-example.supabase.co',
-            },
-            encoding: 'utf8',
-        });
-        expect(missingApproved.status).toBe(2);
-        expect(missingApproved.stderr).toContain('CRM_QA_AUTH_PROVISION=BLOCKED: NOT_THE_APPROVED_QA_PROJECT');
-    });
 });

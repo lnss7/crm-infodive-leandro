@@ -49,7 +49,6 @@ describe('front middleware Better Auth session cookie protection (Story 4.2)', (
         expect(response.status).toBe(200);
         expect(response.headers.get('location')).toBeNull();
         expect(response.headers.get('x-middleware-request-x-user-id')).toBeNull();
-        expect(response.headers.get('x-middleware-request-x-supabase-token')).toBeNull();
     });
 
     it.each([
@@ -94,8 +93,8 @@ describe('front middleware Better Auth session cookie protection (Story 4.2)', (
     );
 
     it.each([
-        { label: 'legacy iron-session cookie', cookie: 'crm_iron_session=Fe26.2**legacy-encrypted-cookie' },
-        { label: 'legacy crm_access_token cookie', cookie: 'crm_access_token=legacy-supabase-jwt' },
+        { label: 'legacy encrypted session cookie', cookie: 'crm_iron_session=Fe26.2**legacy-encrypted-cookie' },
+        { label: 'legacy crm_access_token cookie', cookie: 'crm_access_token=legacy-jwt' },
         { label: 'unsigned better-auth cookie', cookie: 'better-auth.session_token=unsigned-token' },
         { label: 'forged signature', cookie: 'better-auth.session_token=token.AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=' },
     ])('rejects $label on protected routes (never accepts old session cookies)', async ({ cookie }) => {
@@ -116,7 +115,7 @@ describe('front middleware Better Auth session cookie protection (Story 4.2)', (
     });
 
     it.each(['better-auth.session_token', '__Secure-better-auth.session_token'])(
-        'allows valid signed %s cookie and strips spoofed X-Supabase-Token and X-User-Id headers',
+        'allows valid signed %s cookie and strips spoofed X-User-Id headers',
         async (cookieName) => {
             const signed = await signBetterAuthToken('valid-session-token-123', TEST_BETTER_AUTH_SECRET);
             const response = await middleware(
@@ -124,15 +123,13 @@ describe('front middleware Better Auth session cookie protection (Story 4.2)', (
                     cookie: `${cookieName}=${signed}; crm_access_token=legacy-ignored`,
                     headers: {
                         'x-user-id': 'spoofed-user-id',
-                        'x-supabase-token': 'spoofed-jwt',
                     },
                 }),
             );
 
             expect(response.status).toBe(200);
             expect(response.headers.get('x-middleware-request-x-user-id')).toBeNull();
-            expect(response.headers.get('x-middleware-request-x-supabase-token')).toBeNull();
-        },
+            },
     );
 
     it('fails closed when BETTER_AUTH_SECRET is missing or shorter than 32 characters', async () => {

@@ -52,7 +52,7 @@ export class ActorUnavailableError extends Error {
 
 /** The pool and raw Drizzle client remain private; only transaction callbacks
  * and the inventoried identity function can access them. Env is validated here,
- * rather than on import, while the running application still uses Supabase. */
+ * rather than on import. */
 export function createActorDatabase(options: {
     env?: Record<string, string | undefined>;
     maxConnections?: number;

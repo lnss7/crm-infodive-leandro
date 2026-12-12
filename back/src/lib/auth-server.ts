@@ -9,8 +9,8 @@ export interface AuthorizedSessionContext {
  * Fail closed on every privileged request using the authoritative Better Auth
  * session + live `public.resolve_actor` PostgreSQL check (FR-2, AD-6, AD-16).
  *
- * Legacy iron-session cookies and middleware-forwarded `X-User-Id` /
- * `X-Supabase-Token` headers are never trusted or accepted.
+ * Legacy cookies and middleware-forwarded `X-User-Id` headers are never
+ * trusted or accepted.
  */
 export async function requireSessionContext(): Promise<AuthorizedSessionContext> {
     const actor = await requireRequestActor();

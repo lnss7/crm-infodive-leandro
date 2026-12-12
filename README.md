@@ -5,8 +5,8 @@ CRM B2B interno da Infodive: leads, oportunidades e pipeline, propostas e contra
 ## Stack
 
 - **Front:** Next.js 16 (App Router), React 19, Tailwind CSS 4, Radix UI, TanStack Query
-- **Back:** TypeScript (pacote `@crm/back`), Supabase (PostgreSQL + Auth + Storage), iron-session
-- **Testes:** Vitest, Testing Library, E2E com Playwright contra Supabase local
+- **Back:** TypeScript (pacote `@crm/back`), PostgreSQL (Drizzle ORM), Better Auth com Microsoft, armazenamento S3-compatível
+- **Testes:** Vitest, Testing Library, E2E com Playwright contra o Postgres local
 - **Deploy:** Vercel (`vercel.json`)
 
 ## Estrutura
@@ -25,7 +25,7 @@ Requisitos: Node.js 22 e npm.
 
 ```bash
 npm ci
-cp .env.example front/.env.local   # preencha com as credenciais do Supabase
+cp .env.example front/.env.local   # preencha com os valores do Postgres local, Better Auth e Microsoft
 npm run dev                        # http://localhost:3000
 ```
 
@@ -45,8 +45,8 @@ Antes de abrir um PR: `npm run lint && npm run typecheck && npm test && npm run 
 
 ## Variáveis de ambiente
 
-A lista completa está em [`.env.example`](.env.example). Segredos (`SUPABASE_SERVICE_ROLE_KEY`, `SESSION_SECRET`, chaves de IA e da Azure) ficam apenas no servidor e nunca são versionados.
+A lista completa está em [`.env.example`](.env.example). Segredos (`SESSION_SECRET`, as senhas dos papéis do banco, chaves de IA e da Azure) ficam apenas no servidor e nunca são versionados.
 
 ## Banco de dados
 
-As migrations ficam em `back/supabase/migrations/`. O estado de produção, o passo a passo de release e as pendências estão em [docs/OPERATIONS.md](docs/OPERATIONS.md). Mudança de schema entra sempre como migration nova. Nunca aplique migration num banco hospedado a partir de uma máquina local ou de um agente.
+As migrations ficam em `back/db/migrations/`, geradas com `npm run db:generate` (drizzle-kit). O estado de produção, o passo a passo de release e as pendências estão em [docs/OPERATIONS.md](docs/OPERATIONS.md). Mudança de schema entra sempre como migration nova. Nunca aplique migration num banco hospedado a partir de uma máquina local ou de um agente.
