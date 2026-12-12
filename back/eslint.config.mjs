@@ -1,10 +1,19 @@
 import tseslint from 'typescript-eslint';
 
+/** Story 11.1: o CRM roda sem Supabase nem iron-session (NFR-17, NFR-18, NFR-21). */
+const removedProviders = {
+    group: ['@supabase/*', 'iron-session'],
+    message: 'Supabase e iron-session saíram do CRM: use o Postgres via withActor e a sessão do Better Auth.',
+};
+
 export default tseslint.config(
     {
         ignores: ['dist/**', 'node_modules/**', 'coverage/**', 'supabase/**'],
     },
     ...tseslint.configs.recommended,
+    {
+        rules: { 'no-restricted-imports': ['error', { patterns: [removedProviders] }] },
+    },
     {
         files: ['src/**/*.ts', 'src/**/*.tsx'],
         rules: {
@@ -12,6 +21,7 @@ export default tseslint.config(
                 'error',
                 {
                     patterns: [
+                        removedProviders,
                         {
                             group: ['next', 'next/*', '../../front/*', '../front/*', '@/components/*', '@/hooks/*', '@/app/*'],
                             message: 'back/ must remain framework-free and decoupled from front/.',
@@ -29,6 +39,7 @@ export default tseslint.config(
                 'error',
                 {
                     patterns: [
+                        removedProviders,
                         {
                             regex: '(?:^|/)repositories(?:/|$)|(?:^|/)db(?:/|$)',
                             message: 'back/src/domain/ não pode importar repositories nem a camada db (AD-1).',
@@ -42,7 +53,6 @@ export default tseslint.config(
                                 'drizzle-orm/*',
                                 'drizzle-kit',
                                 'drizzle-kit/*',
-                                '@supabase/*',
                             ],
                             message: 'back/src/domain/ não pode importar drivers ou ORM de banco (AD-1).',
                         },

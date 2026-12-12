@@ -74,14 +74,6 @@ A etapa `test/e2e/prepare-qa-preview.mjs prepare` descobre o deployment **READY 
 **Ordem protegida:** aprovação de reviewer → checkout SHA exato → verificar Staging → gerar bypass SSO temporário → criar/confirmar 4 usuários fictícios Supabase → login por formulário real → smoke read-only → revogar bypass → publicar recibo `results.json` somente em caso de PASS. Nada é enviado a produção; não anexar capturas ou contas. Após cada alteração do código, publicar novo Staging **do novo SHA** antes de aprovar o job do E2E.
 
 
-## Pré-gate real local antes de nova aprovação (#218)
+## Pré-gate local antigo
 
-A workflow `crm-e2e-local.yml` inicia Supabase real num diretório temporário, aplica os três scripts QA sintéticos (sem tocar nas migrations hospedadas), cria os quatro perfis via Auth local, compila Next.js e roda `run-authenticated-smoke.mjs` autenticando com usuários legítimos. Cobre a mesma matriz real do gate remoto, incluindo layout e barra lateral.
-
-A workflow protegida agora tem o job `local-parity-preflight` sem segredos: só libera `crm-ui-qa` depois de encontrar **SUCCESS** do job real local no SHA idêntico. O simples sucesso do teste sintético de Vite ou do TypeScript não pode liberar mais uma solicitação de revisão.
-
-O esquema QA sintético não é idêntico à produção por definição; portanto, ainda há uma certificação final remota protegida, mas **somente quando o local estiver verde**. As referências completas e restrições estão em `test/e2e/local-qa/README.md`.
-
-### Evidência visual sanitizada da execução local
-
-A workflow local faz checkout explícito do `pull_request.head.sha` antes de capturar screenshots, pois o merge-ref temporário do GitHub não é evidência do commit candidato. Ela só captura porque seus dois tenants, perfis, nomes e registros são criados do zero pelos fixtures sintéticos da própria execução. As imagens e `results.json` ficam no artefato privado de sete dias `crm-b4-local-visual-evidence-<SHA>`; credenciais, cookies, traces, HTML e dados de qualquer ambiente remoto não são incluídos. Essa evidência demonstra o CRM autenticado contra o stack local descartável no SHA exato. Ela não substitui a comparação manual com as referências Clinia nem o gate remoto protegido.
+A workflow `crm-e2e-local.yml` testava o sistema antigo (Supabase) e saiu na Story 11.1.

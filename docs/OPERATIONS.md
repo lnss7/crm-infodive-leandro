@@ -136,7 +136,6 @@ Todos rodam em **modo relatório** por padrão. Para escrever, é preciso `--app
 | --- | --- | --- |
 | `crm-scheduled-automations.mjs` | `CRM_AUTOMATION_` | Automações diárias: rodam depois do horário configurado (America/Sao_Paulo), sem backfill, com um recibo por regra/deal/dia |
 | `crm-service-desk-escalations.mjs` | `CRM_SD_ESCALATION_` (+ `_RECIPIENT`) | Escalonamento de SLA vencido para gestor |
-| `crm-storage-maintenance.mjs` | `CRM_STORAGE_MAINTENANCE_` | Limpeza de uploads órfãos/ambíguos. Uploads ambíguos com mais de 24h exigem conciliação manual |
 | `crm-legacy-proposal-reconcile.py` | `CRM_LEGACY_REPAIR_` | Corrige as propostas duplicadas. Subcomandos `plan`, `apply`, `verify` e `rollback`. Exige DSN direta com TLS `verify-full` e plano revisado; guarde plano e recibos fora do repo (permissão 0600) |
 
 **Seed inicial (Story 11.2):** `npm run db:seed` (em `back/`) cria a Organização e os perfis (1 a 50, ao menos um Admin) sem `ms_oid`; o vínculo com a conta Microsoft acontece no primeiro login, por e-mail (`resolve_actor`). Informe `SEED_DATABASE_URL` (papel `crm_ops`) e `SEED_FILE` (JSON fora do repo, modelo em `back/db/seed/seed.example.json`, ou `*.local.json`, ignorado pelo git) ou `SEED_ORGANIZATION_NAME` + `SEED_USERS_JSON`. Host não local exige `SEED_ALLOW_REMOTE=true`. Rodar de novo não duplica nem altera perfis existentes.
