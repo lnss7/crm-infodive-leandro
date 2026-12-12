@@ -85,7 +85,7 @@ development_status:
   6-5-ganhar-oportunidade: done
   6-6-perder-oportunidade: done
   6-7-atividade-automática-ao-criar-ou-mudar-etapa: done
-  6-8-valor-único-da-oportunidade-bloqueada-até-a-p2: backlog
+  6-8-valor-único-da-oportunidade-bloqueada-até-a-p2: done
   epic-6-retrospective: optional
 
   epic-7: done
@@ -124,8 +124,8 @@ development_status:
   epic-10-retrospective: optional
 
   epic-11: backlog
-  11-1-fronteira-fechada-e-supabase-fora-do-código: backlog
-  11-2-seed-da-organização-e-dos-6-usuários: backlog
+  11-1-fronteira-fechada-e-supabase-fora-do-código: in-progress
+  11-2-seed-da-organização-e-dos-6-usuários: done
   11-3-backup-agendado-para-o-b2: backlog
   11-4-roteiro-de-entrada-em-produção-e-documentação: backlog
   epic-11-retrospective: optional
@@ -141,18 +141,18 @@ development_status:
   epic-12-retrospective: optional
 
   epic-13: backlog
-  13-1-retirar-o-link-público-e-a-assinatura-online: backlog
-  13-2-vendedor-responsável-pela-conta: backlog
-  13-3-cliente-novo-só-na-primeira-compra: backlog
-  13-4-vendedor-escolhe-o-tipo-do-item-avulso: backlog
-  13-5-regra-de-comissão-do-dia-da-venda: backlog
-  13-6-comissão-padrão-de-10-e-campanha-na-comissão: backlog
-  13-7-comissão-elegível-na-primeira-nf-paga: backlog
-  13-8-pedido-segue-a-ordem-das-etapas: backlog
-  13-9-cancelar-venda: backlog
-  13-10-clonar-oportunidade-fechada: backlog
-  13-11-prazos-de-alerta-configuráveis: backlog
-  13-12-alertas-criados-por-vendedor-e-admin: backlog
-  13-13-checklist-de-entrega-por-tipo-de-venda: backlog
-  13-14-atingimento-de-meta: backlog
+  13-1-retirar-o-link-público-e-a-assinatura-online: done
+  13-2-vendedor-responsável-pela-conta: done
+  13-3-cliente-novo-só-na-primeira-compra: done
+  13-4-vendedor-escolhe-o-tipo-do-item-avulso: done
+  13-5-regra-de-comissão-do-dia-da-venda: done
+  13-6-comissão-padrão-de-10-e-campanha-na-comissão: in-progress
+  13-7-comissão-elegível-na-primeira-nf-paga: done
+  13-8-pedido-segue-a-ordem-das-etapas: done
+  13-9-cancelar-venda: done
+  13-10-clonar-oportunidade-fechada: done
+  13-11-prazos-de-alerta-configuráveis: done
+  13-12-alertas-criados-por-vendedor-e-admin: done
+  13-13-checklist-de-entrega-por-tipo-de-venda: done
+  13-14-atingimento-de-meta: done
   epic-13-retrospective: optional
