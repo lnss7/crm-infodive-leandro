@@ -24,7 +24,6 @@ function formValues(deal?: OpportunityRecord | null): CreateOpportunityInput {
         description: deal?.description ?? '', estimated_value: deal ? (deal.value_cents / 100).toFixed(2) : '0',
         currency: deal?.currency ?? 'BRL', stage: (deal?.stage ?? 'qualification') as OpenOpportunityStage,
         expected_close_date: deal?.expected_close_date ?? null,
-        is_new_client: deal?.is_new_client ?? false,
     };
 }
 export function DealFormModal({ open, onOpenChange, deal, stages, onSaved }: Props) {
@@ -68,8 +67,6 @@ export function DealFormModal({ open, onOpenChange, deal, stages, onSaved }: Pro
                         <option value="">Sem Conta vinculada</option>{accounts.map((account) => <option key={account.id} value={account.id}>{account.name}</option>)}
                     </ThemeSelect></div>
                     {!form.account_id && <div><ThemeLabel htmlFor={id + '-company'}>Empresa</ThemeLabel><ThemeInput id={id + '-company'} required maxLength={200} value={form.company ?? ''} onChange={(e) => setForm({ ...form, company: e.target.value })} /></div>}
-                    <div><label className="flex items-center gap-2 ds-type-body text-foreground"><input type="checkbox" className="focus-ring size-4 accent-primary" aria-describedby={id + '-new-client-hint'} aria-label="Conta nova" checked={form.is_new_client} onChange={(e) => setForm({ ...form, is_new_client: e.target.checked })} /> Conta nova</label>
-                        <p id={id + '-new-client-hint'} className="ds-type-metadata text-muted-foreground">Muda a alíquota da comissão.</p></div>
                     <div><ThemeLabel htmlFor={id + '-value'}>{deal?.has_items ? 'Valor dos Itens' : 'Valor estimado'}</ThemeLabel><ThemeInput id={id + '-value'} readOnly={deal?.has_items} inputMode="decimal" required pattern="[0-9]+([.,][0-9]{1,2})?" value={form.estimated_value} onChange={(e) => setForm({ ...form, estimated_value: e.target.value })} /></div>
                     <div><ThemeLabel htmlFor={id + '-currency'}>Moeda</ThemeLabel><ThemeSelect id={id + '-currency'} disabled={deal?.has_items} value={form.currency} onChange={(e) => setForm({ ...form, currency: e.target.value as 'BRL' | 'USD' })}><option value="BRL">BRL</option><option value="USD">USD</option></ThemeSelect></div>
                     <div><ThemeLabel htmlFor={id + '-stage'}>Etapa</ThemeLabel><ThemeSelect id={id + '-stage'} value={form.stage} onChange={(e) => setForm({ ...form, stage: e.target.value as OpenOpportunityStage })}>

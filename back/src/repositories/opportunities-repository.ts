@@ -7,7 +7,7 @@ import { appendAuditEvent } from './audit-events-repository';
 
 const org = sql`NULLIF(current_setting('app.organization_id', true), '')::uuid`;
 export interface OpportunityWithOwner extends OpportunityRow { owner_name: string | null; has_items: boolean }
-export type OpportunityValues = Pick<OpportunityRow, 'title' | 'company' | 'account_id' | 'description' | 'stage' | 'currency' | 'expected_close_date' | 'is_new_client'> & { value_cents: number };
+export type OpportunityValues = Pick<OpportunityRow, 'title' | 'company' | 'account_id' | 'description' | 'stage' | 'currency' | 'expected_close_date'> & { value_cents: number };
 function centsToNumeric(cents: number): string {
     return `${Math.floor(cents / 100)}.${String(cents % 100).padStart(2, '0')}`;
 }
@@ -15,8 +15,19 @@ export function numericToCents(value: string): number {
     const [whole, fraction = ''] = value.split('.');
     return Number(whole) * 100 + Number(fraction.padEnd(2, '0'));
 }
+/**
+ * FR-9 and FR-27: a customer is new until its first purchase, so the system decides. It is new when the Account has no other
+ * won Opportunity (a Lead converted into an Account has none). The lookup is a database function because the Seller's RLS hides other Sellers' sales. A cancelled sale does not count as a purchase.
+ * `deal` is the Opportunity being classified; its own win never counts against it.
+ */
+function isFirstPurchase(accountId: string | null, dealId: string | null) {
+    return sql`NOT public.account_has_won_sale(${accountId}::uuid, ${dealId}::uuid)`;
+}
+/** A won Opportunity keeps the classification it had when it was won; an open one follows the Account's history. */
+const liveNewClient = sql<boolean>`CASE WHEN ${opportunities.stage} = 'won' THEN ${opportunities.is_new_client}
+    ELSE NOT public.account_has_won_sale(${opportunities.account_id}, ${opportunities.id}) END`;
 export async function listOpportunities(tx: ActorTransaction, scope: { ownerId?: string; wonOnly?: boolean; activeOnly?: boolean }) {
-    return tx.select({ ...getTableColumns(opportunities), owner_name: profiles.name,
+    return tx.select({ ...getTableColumns(opportunities), is_new_client: liveNewClient, owner_name: profiles.name,
         has_items: sql<boolean>`EXISTS (SELECT 1 FROM ${opportunityItems}
             WHERE ${opportunityItems.deal_id} = ${opportunities.id} AND ${opportunityItems.organization_id} = ${org})`,
     }).from(opportunities)
@@ -64,7 +75,7 @@ export async function insertOpportunity(tx: ActorTransaction, values: Opportunit
     const result = await tx.execute<OpportunityRow>(sql`INSERT INTO ${opportunities}
         (title, company, account_id, description, stage, value, currency, expected_close_date, is_new_client, owner_id)
         VALUES (${values.title}, ${values.company}, ${values.account_id}, ${values.description}, ${values.stage},
-            ${centsToNumeric(values.value_cents)}::numeric, ${values.currency}, ${values.expected_close_date}, ${values.is_new_client}, COALESCE(${ownerId ?? null}::uuid, NULLIF(current_setting('app.user_id', true), '')::uuid)) RETURNING *`);
+            ${centsToNumeric(values.value_cents)}::numeric, ${values.currency}, ${values.expected_close_date}, ${isFirstPurchase(values.account_id, null)}, COALESCE(${ownerId ?? null}::uuid, NULLIF(current_setting('app.user_id', true), '')::uuid)) RETURNING *`);
     const row = result.rows[0];
     await auditOpportunity(tx, 'opportunity.created', null, row);
     return row;
@@ -72,6 +83,7 @@ export async function insertOpportunity(tx: ActorTransaction, values: Opportunit
 export async function updateOpportunityRow(tx: ActorTransaction, previous: OpportunityRow, values: Partial<OpportunityValues>, now: Date) {
     const { value_cents, ...fields } = values;
     const [row] = await tx.update(opportunities).set({ ...fields,
+        ...(fields.account_id !== undefined ? { is_new_client: isFirstPurchase(fields.account_id, previous.id) } : {}),
         ...(value_cents !== undefined ? { value: centsToNumeric(value_cents) } : {}),
         ...(fields.stage && fields.stage !== previous.stage ? { stage_changed_at: now } : {}),
         revision: previous.revision + 1, updated_at: now,
@@ -91,7 +103,7 @@ export async function markOpportunityLost(tx: ActorTransaction, previous: Opport
 export async function markOpportunityWon(tx: ActorTransaction, previous: OpportunityRow,
     closing: { billingType: BillingType; valueCents: number; evidenceFileId: string }, now: Date) {
     const [row] = await tx.update(opportunities).set({ stage: 'won', won_at: now, stage_changed_at: now,
-        billing_type: closing.billingType, value: centsToNumeric(closing.valueCents), closing_evidence_file_id: closing.evidenceFileId, revision: previous.revision + 1, updated_at: now,
+        billing_type: closing.billingType, is_new_client: isFirstPurchase(previous.account_id, previous.id), value: centsToNumeric(closing.valueCents), closing_evidence_file_id: closing.evidenceFileId, revision: previous.revision + 1, updated_at: now,
     }).where(and(eq(opportunities.organization_id, org), eq(opportunities.id, previous.id),
         eq(opportunities.revision, previous.revision), eq(opportunities.stage, previous.stage))).returning();
     if (row) await auditOpportunity(tx, 'opportunity.won', previous, row);

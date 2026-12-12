@@ -147,7 +147,6 @@ export function createLeadsService(deps: { runWithActor?: typeof withActor } = {
                 value_cents: 0,
                 currency: 'BRL',
                 expected_close_date: closeDate.toISOString().slice(0, 10),
-                is_new_client: false,
             }, lead.owner_id);
             await createOpportunityFollowUp(tx, deal, 'created', new Date());
             const receipt = { account_id: account.id, contact_id: contact.id, deal_id: deal.id };

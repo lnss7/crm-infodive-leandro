@@ -81,15 +81,16 @@ describe('opportunities on the new database (Story 6.1)', () => {
         await user.click(screen.getByRole('button', { name: 'Visualização em lista' }));
         expect(screen.getByRole('row', { name: /Projeto Sintético/ })).toHaveTextContent(/379,20/);
     });
-    it('sends the new-Account mark of the Opportunity to the server', async () => {
+    it('leaves the new-customer decision to the system: no mark in the form and none sent (Story 13.3)', async () => {
         const user = userEvent.setup();
-        mocks.update.mockResolvedValue({ ...deal, is_new_client: true, revision: 2 });
+        mocks.update.mockResolvedValue({ ...deal, revision: 2 });
         render(<PipelineClientPage />);
         await user.click(await screen.findByRole('button', { name: 'Editar oportunidade Projeto Sintético' }));
         const dialog = within(await screen.findByRole('dialog', { name: 'Editar Oportunidade' }));
-        await user.click(dialog.getByRole('checkbox', { name: 'Conta nova' }));
+        expect(dialog.queryByRole('checkbox', { name: 'Conta nova' })).toBeNull();
         await user.click(dialog.getByRole('button', { name: 'Salvar oportunidade' }));
-        await waitFor(() => expect(mocks.update).toHaveBeenCalledWith(deal.id, expect.objectContaining({ is_new_client: true })));
+        await waitFor(() => expect(mocks.update).toHaveBeenCalledTimes(1));
+        expect(mocks.update.mock.calls[0][1]).not.toHaveProperty('is_new_client');
     });
     it('adds an Item from the funil, displays the server price and locks the manual estimate', async () => {
         const user = userEvent.setup();

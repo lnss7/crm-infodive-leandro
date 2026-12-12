@@ -31,13 +31,10 @@ const fields = {
     currency: z.enum(['BRL', 'USD']),
     expected_close_date: z.iso.date().nullable().optional(),
     stage: openOpportunityStageSchema,
-    /** A new Account earns a different commission rate. */
-    is_new_client: z.boolean(),
 };
 export const createOpportunitySchema = z.strictObject({ ...fields,
     description: fields.description.default(''), estimated_value: fields.estimated_value.default('0'),
     currency: fields.currency.default('BRL'), stage: fields.stage.default('qualification'),
-    is_new_client: fields.is_new_client.default(false),
 });
 export const updateOpportunitySchema = z.strictObject({ ...z.object(fields).partial().shape,
     revision: z.number().int().positive(),

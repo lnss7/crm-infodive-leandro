@@ -8,6 +8,7 @@ import { storedFiles } from './stored-files';
 import { proposals } from './proposals';
 
 const app = pgRole('crm_app').existing();
+const migrator = pgRole('crm_migrator').existing();
 const org = sql`NULLIF(current_setting('app.organization_id', true), '')::uuid`;
 const user = sql`NULLIF(current_setting('app.user_id', true), '')::uuid`;
 const actorRole = (role: string) => sql`EXISTS (SELECT 1 FROM public.profiles actor WHERE actor.id = ${user}
@@ -81,6 +82,8 @@ export const opportunities = pgTable('deals', {
             AND num_nonnulls(${table.closing_evidence_file_id}, ${table.closing_evidence_proposal_id}) <= 1
             AND (${table.billing_type} IS NULL OR ${table.stage} = 'won')`),
         pgPolicy('deals_role_read', { for: 'select', to: app, using: sql`${commercial} OR (${table.organization_id} = ${org} AND ${operations} AND ${table.stage} = 'won')` }),
+        // Owner of public.account_has_won_sale: it only reads won sales of the Organization of the session, to tell a first purchase.
+        pgPolicy('deals_won_sale_lookup', { for: 'select', to: migrator, using: sql`${table.organization_id} = ${org} AND ${table.stage} = 'won'` }),
         pgPolicy('deals_commercial_insert', { for: 'insert', to: app, withCheck: sql`${commercial} AND ${relations} AND ${table.stage} IN ('qualification','proposal','negotiation')` }),
         pgPolicy('deals_commercial_update', { for: 'update', to: app, using: commercial,
             withCheck: sql`${commercial} AND ${relations} AND (${table.stage} <> 'won' OR num_nonnulls(${table.closing_evidence_file_id}, ${table.closing_evidence_proposal_id}) = 1)` }),

@@ -31,6 +31,13 @@ export interface ColumnNotNullCheckResult {
 export const SECURITY_DEFINER_INVENTORY: readonly SecurityDefinerInventoryEntry[] = [
     {
         schema: 'public',
+        name: 'account_has_won_sale',
+        argTypes: 'uuid, uuid',
+        approvedBy:
+            'Story 13.3 (migration 0050): só responde true/false sobre vendas ganhas da Organização da sessão, que o RLS do Vendedor esconde',
+    },
+    {
+        schema: 'public',
         name: 'resolve_actor',
         argTypes: 'text, uuid, text, boolean',
         approvedBy:

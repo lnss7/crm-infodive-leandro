@@ -44,7 +44,7 @@ describe.skipIf(!pgDsn)('database catalog and migration guards (PostgreSQL 18.7,
             expect(await findUninventoriedSecurityDefinerFunctions(pool)).toEqual([]);
 
             // Sanity check: the inventoried SECURITY DEFINER functions are exactly the ones in the DB.
-            expect(SECURITY_DEFINER_INVENTORY.map((item) => item.name)).toEqual(['resolve_actor']);
+            expect(SECURITY_DEFINER_INVENTORY.map((item) => item.name)).toEqual(['account_has_won_sale', 'resolve_actor']);
             const definers = await pool.query<{ proname: string }>(`
                 SELECT p.proname
                 FROM pg_proc p
@@ -53,7 +53,7 @@ describe.skipIf(!pgDsn)('database catalog and migration guards (PostgreSQL 18.7,
                   AND p.prosecdef = true
                 ORDER BY p.proname
             `);
-            expect(definers.rows).toEqual([{ proname: 'resolve_actor' }]);
+            expect(definers.rows).toEqual([{ proname: 'account_has_won_sale' }, { proname: 'resolve_actor' }]);
         } finally {
             await pool.end();
         }

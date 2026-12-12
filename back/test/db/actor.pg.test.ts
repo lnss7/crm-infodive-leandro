@@ -274,6 +274,9 @@ describe.skipIf(!pgDsn)('profiles and actor isolation (PostgreSQL 18.7, Story 3.
             FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
             WHERE p.prosecdef AND n.nspname NOT IN ('pg_catalog', 'information_schema') ORDER BY n.nspname, p.proname`);
         expect(functions.rows).toEqual([{
+            nspname: 'public', proname: 'account_has_won_sale', owner: 'crm_migrator', proconfig: ['search_path=""'],
+            args: 'p_account uuid, p_exclude uuid', app_execute: true, everyone_execute: false,
+        }, {
             nspname: 'public', proname: 'resolve_actor', owner: 'crm_migrator', proconfig: ['search_path=""'],
             args: 'p_auth_user_id text, p_oid uuid, p_email text, p_record_login boolean', app_execute: true, everyone_execute: false,
         }]);
