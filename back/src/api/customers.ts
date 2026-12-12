@@ -10,6 +10,8 @@ import {
     accountGetArgsSchema,
     accountListArgsSchema,
     accountUpdateArgsSchema,
+    accountTransferArgsSchema,
+    type AccountTransferInput,
     type AccountBillingUpdateInput,
     type AccountCreateInput,
     type AccountDocumentConfirmInput,
@@ -43,6 +45,16 @@ export function createCustomersApi(deps: {
             kind: 'write',
             schema: accountCreateArgsSchema,
             handler: async (input: AccountCreateInput) => service.create(await requireActor(), input),
+        }),
+        listAccountSellers: declareRpcOperation({
+            kind: 'read',
+            schema: accountListArgsSchema,
+            handler: async () => service.listSellers(await requireActor()),
+        }),
+        transferAccount: declareRpcOperation({
+            kind: 'write',
+            schema: accountTransferArgsSchema,
+            handler: async (input: AccountTransferInput) => service.transfer(await requireActor(), input),
         }),
         updateAccount: declareRpcOperation({
             kind: 'write',

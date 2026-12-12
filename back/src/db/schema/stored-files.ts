@@ -17,6 +17,7 @@ import {
     type StoredFileEntityType,
     type StoredFileStatus,
 } from '../../contracts/stored-file';
+import { canWriteAccountChild } from './accounts';
 import { organizations } from './organizations';
 import { profiles } from './profiles';
 
@@ -94,6 +95,7 @@ export const storedFiles = pgTable(
             for: 'insert',
             to: appRole,
             withCheck: sql`${table.organization_id} = ${currentOrganizationId}
+                AND (${table.entity_type} <> 'account' OR ${canWriteAccountChild(table.entity_id)})
                 AND ${table.uploaded_by} = ${currentUserId}
                 AND ${table.status} = 'pending'
                 AND ${table.deleted_at} IS NULL
@@ -109,6 +111,7 @@ export const storedFiles = pgTable(
             for: 'update',
             to: appRole,
             using: sql`${table.organization_id} = ${currentOrganizationId}
+                AND (${table.entity_type} <> 'account' OR ${canWriteAccountChild(table.entity_id)})
                 AND EXISTS (
                     SELECT 1 FROM public.profiles AS actor
                     WHERE actor.id = ${currentUserId}
@@ -116,8 +119,9 @@ export const storedFiles = pgTable(
                       AND actor.status = 'active'
                 )`,
             withCheck: sql`${table.organization_id} = ${currentOrganizationId}
+                AND (${table.entity_type} <> 'account' OR ${canWriteAccountChild(table.entity_id)})
                 AND (${table.deleted_by} IS NULL OR ${table.deleted_by} = ${currentUserId})
-                AND (${table.status} <> 'deleted' OR EXISTS (
+                AND (${table.status} <> 'deleted' OR ${table.entity_type} = 'account' OR EXISTS (
                     SELECT 1 FROM public.profiles AS actor
                     WHERE actor.id = ${currentUserId}
                       AND actor.organization_id = ${currentOrganizationId}

@@ -4,6 +4,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createProposalsApi } from '../../src/api/proposals';
 import { createActorDatabase, type Actor, type ActorTransaction } from '../../src/db/actor';
 import { createOpportunitiesService } from '../../src/services/DealService';
+import { createAccountsService } from '../../src/services/AccountService';
 import { createProposalService } from '../../src/services/ProposalService';
 import { proposalContent } from '../fixtures/proposal';
 import { pgDsn, useFoundationDatabase } from './pg-harness';
@@ -28,8 +29,8 @@ describe.skipIf(!pgDsn)('proposals: versions, numbering, ownership and the froze
         await ops.query(`INSERT INTO profiles (id, organization_id, name, email, role) VALUES ($1,$2,'Synthetic actor',$3,$4)`, [id, org, email, role]);
         return app.resolveActor({ authUserId: randomUUID(), msOid: randomUUID(), email });
     }
-    async function dealWithItem(owner: Actor = seller) {
-        const deal = await opportunities.create(owner, { title: 'Synthetic project', company: 'Synthetic company' });
+    async function dealWithItem(owner: Actor = seller, accountId?: string) {
+        const deal = await opportunities.create(owner, { title: 'Synthetic project', company: 'Synthetic company', account_id: accountId });
         await opportunities.mutateItems(owner, deal.id, { action: 'add', revision: 1, item: {
             name: 'Synthetic server', quantity: 2, pricing_model: 'one_time', is_optional: false, category: 'hardware', parent_id: null,
             distributor_id: null, is_bid: false, is_usd: false, present_in_usd: false, cost_cents: 100_000,
@@ -95,6 +96,110 @@ describe.skipIf(!pgDsn)('proposals: versions, numbering, ownership and the froze
         await ops.query(`UPDATE deals SET stage='won',won_at=now() WHERE id=$1`, [dealId]);
         expect(await service.list(operations, dealId)).toHaveLength(1);
         await expect(createProposal(dealId)).rejects.toMatchObject({ code: 'CRM_CONFLICT' });
+    });
+
+    it('transfers only the old seller’s open deals and proposal access, atomically and with audit', async () => {
+        const accounts = createAccountsService({ runWithActor: app.withActor });
+        const account = await accounts.create(seller, { name: 'Cliente sintético' });
+        const openId = await dealWithItem(seller, account.id);
+        const wonId = await dealWithItem(seller, account.id);
+        const lostId = await dealWithItem(seller, account.id);
+        const thirdPartyId = await dealWithItem(admin, account.id);
+        const open = await createProposal(openId);
+        const won = await createProposal(wonId);
+        const lost = await createProposal(lostId);
+        await ops.query("UPDATE deals SET stage='won', won_at=now() WHERE id=$1", [wonId]);
+        await ops.query("UPDATE deals SET stage='lost', lost_at=now(), loss_reason='other' WHERE id=$1", [lostId]);
+        const change = { id: account.id, revision: account.revision, seller_id: otherSeller.userId };
+
+        await expect(app.withActor(seller, tx => tx.execute(sql`UPDATE public.deals SET owner_id = ${otherSeller.userId}
+            WHERE id = ${openId}`))).rejects.toMatchObject({ cause: { code: '42501' } });
+        const migrator = database.rolePool('crm_migrator');
+        try {
+            await migrator.query(`
+                CREATE FUNCTION public.reject_transfer_audit() RETURNS trigger LANGUAGE plpgsql AS $$
+                BEGIN IF NEW.action = 'account.seller_transferred' THEN RAISE EXCEPTION 'synthetic audit failure'; END IF; RETURN NEW; END $$;
+                CREATE TRIGGER reject_transfer_audit BEFORE INSERT ON public.audit_events
+                FOR EACH ROW EXECUTE FUNCTION public.reject_transfer_audit();
+            `);
+            await expect(accounts.transfer(seller, change)).rejects.toThrow();
+            expect(await accounts.get(seller, { id: account.id })).toMatchObject({ responsible_seller_id: seller.userId });
+            await expect(service.get(seller, open.id)).resolves.toMatchObject({ id: open.id });
+        } finally {
+            await migrator.query('DROP TRIGGER IF EXISTS reject_transfer_audit ON public.audit_events; DROP FUNCTION IF EXISTS public.reject_transfer_audit()');
+            await migrator.end();
+        }
+
+        await expect(accounts.transfer(seller, change)).resolves.toMatchObject({
+            responsible_seller_id: otherSeller.userId, revision: account.revision + 1,
+        });
+        await expect(service.get(seller, open.id)).rejects.toMatchObject({ code: 'CRM_NOT_FOUND' });
+        await expect(service.get(otherSeller, open.id)).resolves.toMatchObject({ id: open.id });
+        for (const proposal of [won, lost]) {
+            await expect(service.get(seller, proposal.id)).resolves.toMatchObject({ id: proposal.id });
+            await expect(service.get(otherSeller, proposal.id)).rejects.toMatchObject({ code: 'CRM_NOT_FOUND' });
+        }
+        const rows = await fixtures.query('SELECT id, owner_id FROM deals WHERE account_id=$1', [account.id]);
+        expect(new Map(rows.rows.map(row => [row.id, row.owner_id]))).toEqual(new Map([
+            [openId, otherSeller.userId], [wonId, seller.userId], [lostId, seller.userId], [thirdPartyId, admin.userId],
+        ]));
+        // The new responsible seller cannot reach another seller's Opportunity outside the transfer.
+        const stillAId = await dealWithItem(seller, account.id);
+        const grabbed = await app.withActor(otherSeller, async tx => (await tx.execute(sql`UPDATE public.deals
+            SET owner_id = ${otherSeller.userId} WHERE id = ${stillAId}`)).rowCount);
+        expect(grabbed).toBe(0);
+        const event = await fixtures.query('SELECT actor_id, "after" FROM audit_events WHERE entity_id=$1 AND action=$2',
+            [account.id, 'account.seller_transferred']);
+        expect(event.rows).toEqual([{ actor_id: seller.userId, after: {
+            responsible_seller_id: otherSeller.userId, open_opportunities_transferred: 1,
+        } }]);
+    });
+
+    it('limits transfer_account_seller to the Admin or the responsible seller, within one organization', async () => {
+        const accounts = createAccountsService({ runWithActor: app.withActor });
+        const thirdSeller = await seedActor('vendedor');
+        const account = await accounts.create(seller, { name: 'Conta do teste da função' });
+        const ownOpenId = await dealWithItem(seller, account.id);
+        const closedId = await dealWithItem(seller, account.id);
+        const thirdOpenId = await dealWithItem(thirdSeller, account.id);
+        await ops.query("UPDATE deals SET stage='won', won_at=now() WHERE id=$1", [closedId]);
+        const call = (actor: Actor, accountId: string, to: string) => app.withActor(actor, async tx =>
+            (await tx.execute(sql`SELECT public.transfer_account_seller(${accountId}::uuid, ${to}::uuid) AS moved`)).rows[0] as { moved: string[] });
+        const state = async (accountId: string) => ({
+            responsible: (await fixtures.query('SELECT responsible_seller_id FROM accounts WHERE id=$1', [accountId])).rows[0].responsible_seller_id,
+            owners: Object.fromEntries((await fixtures.query('SELECT id, owner_id FROM deals WHERE account_id=$1', [accountId])).rows.map(row => [row.id, row.owner_id])),
+        });
+        const initial = { responsible: seller.userId, owners: { [ownOpenId]: seller.userId, [closedId]: seller.userId, [thirdOpenId]: thirdSeller.userId } };
+
+        // Another seller, operations and a missing session are refused and nothing changes.
+        for (const actor of [thirdSeller, operations]) {
+            await expect(call(actor, account.id, thirdSeller.userId)).rejects.toMatchObject({ cause: { code: '42501' } });
+        }
+        await expect(database.rolePool('crm_app').query('SELECT public.transfer_account_seller($1, $2)', [account.id, otherSeller.userId]))
+            .rejects.toMatchObject({ code: '42501' });
+        expect(await state(account.id)).toEqual(initial);
+
+        // An Account of another organization is out of reach, even for an Admin.
+        const org2 = randomUUID();
+        await ops.query(`INSERT INTO organizations(id,name,slug,cnpj,primary_color) VALUES ($1,'Other brand',$2,'00.000.000/0002-00','#445566')`, [org2, org2]);
+        const email2 = `${randomUUID()}@example.invalid`; const seller2Id = randomUUID();
+        await ops.query(`INSERT INTO profiles (id, organization_id, name, email, role) VALUES ($1,$2,'Synthetic actor',$3,'vendedor')`, [seller2Id, org2, email2]);
+        const seller2 = await app.resolveActor({ authUserId: randomUUID(), msOid: randomUUID(), email: email2 });
+        const foreign = await accounts.create(seller2, { name: 'Conta de outra organização' });
+        const foreignDealId = (await opportunities.create(seller2, { title: 'Outra', company: 'Outra', account_id: foreign.id })).id;
+        await expect(call(admin, foreign.id, seller.userId)).rejects.toMatchObject({ cause: { code: '42501' } });
+        expect(await state(foreign.id)).toEqual({ responsible: seller2.userId, owners: { [foreignDealId]: seller2.userId } });
+
+        // The responsible seller moves only their own open Opportunities; the Admin then moves the new owner's.
+        const moved = await call(seller, account.id, otherSeller.userId);
+        expect(moved.moved).toEqual([ownOpenId]);
+        expect(await state(account.id)).toEqual({ responsible: otherSeller.userId,
+            owners: { [ownOpenId]: otherSeller.userId, [closedId]: seller.userId, [thirdOpenId]: thirdSeller.userId } });
+        await expect(call(seller, account.id, seller.userId)).rejects.toMatchObject({ cause: { code: '42501' } });
+        await expect(call(admin, account.id, operations.userId)).rejects.toMatchObject({ cause: { code: '22023' } });
+        expect((await call(admin, account.id, thirdSeller.userId)).moved).toEqual([ownOpenId]);
+        expect(await state(account.id)).toEqual({ responsible: thirdSeller.userId,
+            owners: { [ownOpenId]: thirdSeller.userId, [closedId]: seller.userId, [thirdOpenId]: thirdSeller.userId } });
     });
 
     it('records a manual acceptance with audit and freezes the Proposal, in the service and in the database', async () => {

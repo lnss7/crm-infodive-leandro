@@ -8,6 +8,7 @@ import {
     accountDocumentUploadRequestInputSchema,
     accountIdInputSchema,
     accountUpdateInputSchema,
+    accountTransferInputSchema,
     type AccountDocumentRecord,
     type AccountRecord,
 } from '../contracts/account';
@@ -22,7 +23,7 @@ import {
     type NormalizedBillingData,
 } from '../domain/account-validation';
 import { mergeImportedAccount, prepareAccountImportRow, type ImportedContact, type PreparedImportRow } from '../domain/account-import';
-import { canAccessPermission } from '../domain/permission-matrix';
+import { canAccessPermission, roleAllowsPermission } from '../domain/permission-matrix';
 import {
     attachAccountDocument,
     deleteAccountWithDependents,
@@ -32,6 +33,9 @@ import {
     insertAccount,
     listAccountDocuments,
     listAccounts,
+    listAccountSellers,
+    lockAccountSeller,
+    transferAccountSeller,
     lockAccountAggregate,
     lockAccountByCnpj,
     softDeleteAccountDocument,
@@ -39,6 +43,7 @@ import {
     updateAccountFull,
     type AccountLinkChecker,
 } from '../repositories/accounts-repository';
+import { appendAuditEvent } from '../repositories/audit-events-repository';
 import { insertContact, listContacts } from '../repositories/contacts-repository';
 import { createS3StorageBucketRepository, type StorageBucketPort } from '../repositories/storage-bucket-repository';
 import { createDatabaseStoredFilesStore } from '../repositories/stored-files-repository';
@@ -85,7 +90,7 @@ export function createAccountsService(deps: {
             resolveParent: async (actor, entityType, entityId) => {
                 if (entityType !== 'account') return null;
                 const account = await execute(actor, (currentTx) => findAccountById(currentTx, entityId));
-                return account ? { organizationId: account.organization_id } : null;
+                return account ? { organizationId: account.organization_id, ownerId: account.responsible_seller_id } : null;
             },
         });
     }
@@ -94,6 +99,22 @@ export function createAccountsService(deps: {
         if (!canAccessPermission(actor, 'clients:read', { organizationId: actor.organizationId })) {
             throw new CrmApiError('CRM_FORBIDDEN');
         }
+    }
+
+    async function lockForWrite(
+        actor: Actor, tx: ActorTransaction, id: string,
+        permission: 'clients:edit' | 'clients:transfer' | 'clients:delete_document' | 'clients:edit_billing',
+    ) {
+        if (!roleAllowsPermission(actor.role, permission)) throw new CrmApiError('CRM_FORBIDDEN');
+        const locked = await lockAccountAggregate(tx, id);
+        if (!locked) {
+            if (await findAccountById(tx, id)) throw new CrmApiError('CRM_FORBIDDEN');
+            throw new CrmApiError('CRM_NOT_FOUND', 'Conta não encontrada.');
+        }
+        if (!canAccessPermission(actor, permission, {
+            organizationId: locked.account.organization_id, ownerId: locked.account.responsible_seller_id,
+        })) throw new CrmApiError('CRM_FORBIDDEN');
+        return locked;
     }
 
     async function list(actor: Actor): Promise<AccountRecord[]> {
@@ -125,6 +146,9 @@ export function createAccountsService(deps: {
         const normalized = normalizeAccountFields(parsed.data);
         if (!normalized.ok) {
             throw new CrmApiError('CRM_VALIDATION', normalized.reason);
+        }
+        if (actor.role === 'vendedor' && normalized.value.relationship_type !== 'Cliente' && normalized.value.branches?.length) {
+            throw new CrmApiError('CRM_FORBIDDEN', 'Somente o Admin pode cadastrar filiais de uma Conta sem responsável.');
         }
         return runWithActor(actor, (tx) => insertAccount(tx, normalized.value));
     }
@@ -165,7 +189,7 @@ export function createAccountsService(deps: {
     }
 
     async function update(actor: Actor, rawInput: unknown): Promise<AccountRecord> {
-        const canEditAll = canAccessPermission(actor, 'clients:edit', { organizationId: actor.organizationId });
+        const canEditAll = roleAllowsPermission(actor.role, 'clients:edit');
         const canEditBilling = canAccessPermission(actor, 'clients:edit_billing', { organizationId: actor.organizationId });
         if (!canEditAll && !canEditBilling) {
             throw new CrmApiError('CRM_FORBIDDEN');
@@ -180,9 +204,10 @@ export function createAccountsService(deps: {
         }
 
         if (canEditAll) {
-            return runWithActor(actor, (tx) =>
-                updateAccountFull(tx, parsed.data.id, parsed.data.revision, normalized.value),
-            );
+            return runWithActor(actor, async (tx) => {
+                await lockForWrite(actor, tx, parsed.data.id, 'clients:edit');
+                return updateAccountFull(tx, parsed.data.id, parsed.data.revision, normalized.value);
+            });
         }
 
         // Operações só pode alterar campos de faturamento da Conta e de filiais existentes.
@@ -231,7 +256,7 @@ export function createAccountsService(deps: {
 
     async function updateBilling(actor: Actor, rawInput: unknown): Promise<AccountRecord> {
         const allowed = canAccessPermission(actor, 'clients:edit_billing', { organizationId: actor.organizationId })
-            || canAccessPermission(actor, 'clients:edit', { organizationId: actor.organizationId });
+            || roleAllowsPermission(actor.role, 'clients:edit');
         if (!allowed) {
             throw new CrmApiError('CRM_FORBIDDEN');
         }
@@ -269,9 +294,10 @@ export function createAccountsService(deps: {
             }
         }
 
-        return runWithActor(actor, (tx) =>
-            updateAccountBilling(tx, parsed.data.id, parsed.data.revision, normalizedBilling.value, branchPatches),
-        );
+        return runWithActor(actor, async (tx) => {
+            await lockForWrite(actor, tx, parsed.data.id, actor.role === 'vendedor' ? 'clients:edit' : 'clients:edit_billing');
+            return updateAccountBilling(tx, parsed.data.id, parsed.data.revision, normalizedBilling.value, branchPatches);
+        });
     }
 
     async function remove(actor: Actor, rawInput: unknown): Promise<{ readonly id: string; readonly deleted: true }> {
@@ -306,7 +332,7 @@ export function createAccountsService(deps: {
     }
 
     async function requestDocumentUpload(actor: Actor, rawInput: unknown): Promise<PresignedUploadGrant> {
-        if (!canAccessPermission(actor, 'clients:edit', { organizationId: actor.organizationId })) {
+        if (!roleAllowsPermission(actor.role, 'clients:edit')) {
             throw new CrmApiError('CRM_FORBIDDEN');
         }
         const parsed = accountDocumentUploadRequestInputSchema.safeParse(rawInput);
@@ -314,8 +340,7 @@ export function createAccountsService(deps: {
             throw new CrmApiError('CRM_VALIDATION', parsed.error.issues[0]?.message);
         }
         return runWithActor(actor, async (tx) => {
-            const parent = await lockAccountAggregate(tx, parsed.data.account_id);
-            if (!parent) throw new CrmApiError('CRM_NOT_FOUND', 'Conta não encontrada.');
+            await lockForWrite(actor, tx, parsed.data.account_id, 'clients:edit');
             return fileService(tx).authorizeUpload(actor, {
                 entity_type: 'account',
                 entity_id: parsed.data.account_id,
@@ -328,7 +353,7 @@ export function createAccountsService(deps: {
     }
 
     async function confirmDocumentUpload(actor: Actor, rawInput: unknown): Promise<AccountDocumentRecord> {
-        if (!canAccessPermission(actor, 'clients:edit', { organizationId: actor.organizationId })) {
+        if (!roleAllowsPermission(actor.role, 'clients:edit')) {
             throw new CrmApiError('CRM_FORBIDDEN');
         }
         const parsed = accountDocumentConfirmInputSchema.safeParse(rawInput);
@@ -336,8 +361,7 @@ export function createAccountsService(deps: {
             throw new CrmApiError('CRM_VALIDATION', parsed.error.issues[0]?.message);
         }
         return runWithActor(actor, async (tx) => {
-            const parent = await lockAccountAggregate(tx, parsed.data.account_id);
-            if (!parent) throw new CrmApiError('CRM_NOT_FOUND', 'Conta não encontrada.');
+            await lockForWrite(actor, tx, parsed.data.account_id, 'clients:edit');
             await fileService(tx).confirmUpload(
                 actor,
                 { file_id: parsed.data.file_id },
@@ -369,21 +393,60 @@ export function createAccountsService(deps: {
     }
 
     async function deleteDocument(actor: Actor, rawInput: unknown): Promise<{ readonly id: string; readonly deleted: true }> {
-        if (!canAccessPermission(actor, 'files:delete', { organizationId: actor.organizationId })) {
+        if (!roleAllowsPermission(actor.role, 'clients:delete_document')) {
             throw new CrmApiError('CRM_FORBIDDEN');
         }
         const parsed = accountDocumentDeleteInputSchema.safeParse(rawInput);
         if (!parsed.success) {
             throw new CrmApiError('CRM_VALIDATION', parsed.error.issues[0]?.message);
         }
-        const deleted = await runWithActor(actor, (tx) => softDeleteAccountDocument(tx, parsed.data.document_id));
+        const deleted = await runWithActor(actor, async (tx) => {
+            const doc = await findActiveAccountDocumentById(tx, parsed.data.document_id);
+            if (!doc) return null;
+            await lockForWrite(actor, tx, doc.account_id, 'clients:delete_document');
+            return softDeleteAccountDocument(tx, doc.id);
+        });
         if (!deleted) {
             throw new CrmApiError('CRM_NOT_FOUND', 'Documento não encontrado.');
         }
         return { id: deleted.id, deleted: true };
     }
 
+    async function transfer(actor: Actor, input: unknown): Promise<AccountRecord> {
+        if (!roleAllowsPermission(actor.role, 'clients:transfer')) throw new CrmApiError('CRM_FORBIDDEN');
+        const parsed = accountTransferInputSchema.safeParse(input);
+        if (!parsed.success) throw new CrmApiError('CRM_VALIDATION', parsed.error.issues[0]?.message);
+        const { id, revision, seller_id } = parsed.data;
+        return runWithActor(actor, async (tx) => {
+            await lockAccountSeller(tx, seller_id);
+            const { account } = await lockForWrite(actor, tx, id, 'clients:transfer');
+            if (account.revision !== revision) throw new CrmApiError('CRM_CONFLICT');
+            if (account.relationship_type !== 'Cliente') {
+                throw new CrmApiError('CRM_VALIDATION', 'Somente Contas cliente podem ter um vendedor responsável.');
+            }
+            if (account.responsible_seller_id !== seller_id) {
+                const previous = account.responsible_seller_id;
+                const moved = await transferAccountSeller(tx, id, seller_id);
+                await appendAuditEvent(tx, {
+                    action: 'account.seller_transferred', entity: 'accounts', entity_id: id,
+                    before: { responsible_seller_id: previous },
+                    after: { responsible_seller_id: seller_id, open_opportunities_transferred: moved.length },
+                });
+            }
+            const saved = await findAccountById(tx, id);
+            if (!saved) throw new CrmApiError('CRM_NOT_FOUND', 'Conta não encontrada.');
+            return saved;
+        });
+    }
+
+    async function listSellers(actor: Actor) {
+        if (!roleAllowsPermission(actor.role, 'clients:transfer')) throw new CrmApiError('CRM_FORBIDDEN');
+        return runWithActor(actor, listAccountSellers);
+    }
+
     return {
+        transfer,
+        listSellers,
         list,
         get,
         create,

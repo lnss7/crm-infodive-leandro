@@ -7,8 +7,11 @@ import type { Account } from '@crm/back/contracts/account';
 import { RpcClientError } from '@/api-clients/rpc-client';
 
 const mocks = vi.hoisted(() => ({
+    profile: { id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', role: 'vendedor' },
     permissions: [] as Permission[],
     getAccounts: vi.fn(),
+    listAccountSellers: vi.fn(),
+    transferAccount: vi.fn(),
     deleteAccount: vi.fn(),
     importAccounts: vi.fn(),
     toastSuccess: vi.fn(),
@@ -19,10 +22,12 @@ vi.mock('next/navigation', () => ({
     useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn(), back: vi.fn(), forward: vi.fn(), prefetch: vi.fn() }),
 }));
 vi.mock('@/hooks/usePermissions', () => ({
-    usePermissions: () => ({ can: (permission: Permission) => mocks.permissions.includes(permission) }),
+    usePermissions: () => ({ can: (permission: Permission) => mocks.permissions.includes(permission), profile: mocks.profile }),
 }));
 vi.mock('@/api-clients/customers', () => ({
     getAccounts: mocks.getAccounts,
+    listAccountSellers: mocks.listAccountSellers,
+    transferAccount: mocks.transferAccount,
     deleteAccount: mocks.deleteAccount,
     importAccounts: mocks.importAccounts,
     createAccount: vi.fn(),
@@ -95,6 +100,28 @@ describe('CustomersClientPage new-DB loading and role-gated actions (Story 5.1)'
 
         await waitFor(() => expect(screen.getByText('Empresa Sintética SA')).toBeInTheDocument());
         expect(screen.getByRole('button', { name: /Novo Cadastro/i })).toBeEnabled();
+    });
+
+    it('updates the responsible seller after a confirmed transfer and removes the former seller’s action', async () => {
+        mocks.permissions = ['clients:read', 'clients:edit', 'clients:transfer'];
+        const owned = { ...sampleAccount, responsible_seller_id: mocks.profile.id, responsible_seller_name: 'Vendedora atual' };
+        const next = { id: 'dddddddd-dddd-4ddd-8ddd-dddddddddddd', name: 'Novo vendedor' };
+        mocks.listAccountSellers.mockResolvedValue([{ id: mocks.profile.id, name: 'Vendedora atual' }, next]);
+        mocks.transferAccount.mockResolvedValue({
+            ...owned, responsible_seller_id: next.id, responsible_seller_name: next.name, revision: 1,
+        });
+        const user = userEvent.setup();
+        render(<CustomersClientPage initialAccounts={[owned]} />);
+
+        await user.click(screen.getByRole('button', { name: /Abrir empresa/ }));
+        await user.click(screen.getByRole('button', { name: 'Transferir Conta' }));
+        const seller = await screen.findByRole('combobox', { name: 'Novo vendedor responsável' });
+        await user.selectOptions(seller, next.id);
+        await user.click(screen.getByRole('button', { name: 'Confirmar transferência' }));
+
+        expect(mocks.transferAccount).toHaveBeenCalledWith({ id: owned.id, revision: 0, seller_id: next.id });
+        expect(await screen.findByText(next.name)).toBeVisible();
+        expect(screen.queryByRole('button', { name: 'Transferir Conta' })).not.toBeInTheDocument();
     });
 
     it('opens the spreadsheet import for Admin', async () => {

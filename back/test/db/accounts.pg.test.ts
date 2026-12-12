@@ -70,6 +70,7 @@ describe.skipIf(!pgDsn)('accounts, branches, documents, revision and RBAC (Postg
     let actorDb: ReturnType<typeof createActorDatabase>;
     let admin: Actor;
     let seller: Actor;
+    let buyerSeller: Actor;
     let operations: Actor;
     let otherAdmin: Actor;
     const org = randomUUID();
@@ -113,6 +114,7 @@ describe.skipIf(!pgDsn)('accounts, branches, documents, revision and RBAC (Postg
                 `INSERT INTO public.profiles (organization_id, name, email, role)
                  VALUES ($1, 'Admin A', 'accounts-admin@synthetic.invalid', 'admin'),
                         ($1, 'Seller A', 'accounts-seller@synthetic.invalid', 'vendedor'),
+                        ($1, 'Seller B', 'accounts-seller-b@synthetic.invalid', 'vendedor'),
                         ($1, 'Operations A', 'accounts-ops@synthetic.invalid', 'operacoes'),
                         ($2, 'Admin B', 'accounts-other@synthetic.invalid', 'admin')`,
                 [org, otherOrg],
@@ -126,6 +128,7 @@ describe.skipIf(!pgDsn)('accounts, branches, documents, revision and RBAC (Postg
         }
         admin = await actor('accounts-admin@synthetic.invalid');
         seller = await actor('accounts-seller@synthetic.invalid');
+        buyerSeller = await actor('accounts-seller-b@synthetic.invalid');
         operations = await actor('accounts-ops@synthetic.invalid');
         otherAdmin = await actor('accounts-other@synthetic.invalid');
         service = createAccountsService({ runWithActor: actorDb.withActor, bucket });
@@ -419,6 +422,54 @@ describe.skipIf(!pgDsn)('accounts, branches, documents, revision and RBAC (Postg
             .rejects.toMatchObject({ code: 'CRM_CONFLICT' });
     });
 
+    it('authorizes writes against the responsible seller while keeping reads shared', async () => {
+        const account = await service.create(seller, { name: 'Conta da carteira', branches: [{ name: 'Filial' }] });
+        expect(account.responsible_seller_id).toBe(seller.userId);
+        expect(await service.get(buyerSeller, { id: account.id })).toMatchObject({ id: account.id });
+        const unassigned = await service.create(admin, { name: 'Conta sem vendedor' });
+        expect(unassigned.responsible_seller_id).toBeNull();
+        await expect(service.update(seller, toUpdatePayload(unassigned))).rejects.toMatchObject({ code: 'CRM_FORBIDDEN' });
+
+        const handler = createCustomersApi({ requireActor: async () => buyerSeller, accountService: service });
+        const edit = await handler(request('updateAccount', [{ ...toUpdatePayload(account), name: 'Recusada' }]));
+        expect(edit.status).toBe(403);
+        for (const actor of [buyerSeller, operations]) {
+            await expect(service.transfer(actor, { id: account.id, revision: account.revision, seller_id: buyerSeller.userId }))
+                .rejects.toMatchObject({ code: 'CRM_FORBIDDEN' });
+            await expect(service.requestDocumentUpload(actor, { account_id: account.id, file_name: 'teste.pdf',
+                content_type: 'application/pdf', size_bytes: 10, category: 'outro' }))
+                .rejects.toMatchObject({ code: 'CRM_FORBIDDEN' });
+        }
+        await expect(service.transfer(seller, { id: account.id, revision: account.revision, seller_id: otherAdmin.userId }))
+            .rejects.toMatchObject({ code: 'CRM_VALIDATION' });
+
+        const blocked = await actorDb.withActor(buyerSeller, async tx => {
+            const changed = await tx.execute(sql`UPDATE public.accounts SET name = 'Recusada' WHERE id = ${account.id} RETURNING id`);
+            const branches = await tx.execute(sql`UPDATE public.account_branches SET name = 'Recusada' WHERE account_id = ${account.id} RETURNING id`);
+            return [changed.rowCount, branches.rowCount];
+        });
+        expect(blocked).toEqual([0, 0]);
+
+        const proof = await service.requestDocumentUpload(seller, {
+            account_id: account.id, file_name: 'prova.pdf', content_type: 'application/pdf', size_bytes: 10, category: 'outro',
+        });
+        objects.set(proof.file.object_key, { contentType: 'application/pdf', sizeBytes: 10 });
+        const doc = await service.confirmDocumentUpload(seller, { account_id: account.id, file_id: proof.file.id });
+        await expect(service.deleteDocument(buyerSeller, { document_id: doc.id }))
+            .rejects.toMatchObject({ code: 'CRM_FORBIDDEN' });
+        const blockedDocument = await actorDb.withActor(buyerSeller, tx => tx.execute(sql`
+            UPDATE public.account_documents SET deleted_at = now(), deleted_by = ${buyerSeller.userId}
+            WHERE id = ${doc.id} RETURNING id
+        `));
+        expect(blockedDocument.rowCount).toBe(0);
+        await expect(service.deleteDocument(seller, { document_id: doc.id })).resolves.toMatchObject({ deleted: true });
+
+        const assigned = await service.transfer(admin, { id: unassigned.id, revision: unassigned.revision, seller_id: buyerSeller.userId });
+        expect(assigned).toMatchObject({ responsible_seller_id: buyerSeller.userId, revision: unassigned.revision + 1 });
+        await expect(service.update(buyerSeller, { ...toUpdatePayload(assigned), name: 'Atribuída' }))
+            .resolves.toMatchObject({ name: 'Atribuída' });
+    });
+
     it('blocks non-admin deletion, prevents deleting accounts with linked contacts/FKs, and explicitly removes branches and documents on clean admin delete', async () => {
         const account = await service.create(admin, {
             name: 'Conta Exclusão Sintética',
@@ -426,7 +477,7 @@ describe.skipIf(!pgDsn)('accounts, branches, documents, revision and RBAC (Postg
         });
 
         // Upload and attach an active document to the account.
-        const uploadGrant = await service.requestDocumentUpload(seller, {
+        const uploadGrant = await service.requestDocumentUpload(admin, {
             account_id: account.id,
             file_name: 'contrato-social.pdf',
             content_type: 'application/pdf',
@@ -435,7 +486,7 @@ describe.skipIf(!pgDsn)('accounts, branches, documents, revision and RBAC (Postg
             description: 'Contrato social vigente',
         });
         objects.set(uploadGrant.file.object_key, { contentType: 'application/pdf', sizeBytes: 20 });
-        const attachedDoc = await service.confirmDocumentUpload(seller, {
+        const attachedDoc = await service.confirmDocumentUpload(admin, {
             account_id: account.id,
             file_id: uploadGrant.file.id,
             category: 'contrato_social',

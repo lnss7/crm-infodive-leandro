@@ -2,7 +2,7 @@ import { useAuth } from './useAuth';
 import type { Permission } from '@/types/auth';
 
 export const usePermissions = () => {
-    const { permissions = [], loading } = useAuth();
+    const { permissions = [], loading, profile } = useAuth();
 
     const can = (permission: Permission): boolean =>
         !loading && permissions.includes(permission);
@@ -13,5 +13,5 @@ export const usePermissions = () => {
     const canAll = (...permissions: Permission[]): boolean =>
         permissions.every(p => can(p));
 
-    return { can, canAny, canAll };
+    return { can, canAny, canAll, profile };
 };

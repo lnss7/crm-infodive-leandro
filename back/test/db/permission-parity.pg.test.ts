@@ -52,8 +52,8 @@ describe.skipIf(!pgDsn)('FR-3 parity with actual PostgreSQL policies and identit
         const entityId = randomUUID();
         await ops.query(`INSERT INTO public.stored_files
             (id, organization_id, uploaded_by, entity_type, entity_id, file_name, object_key, content_type, size_bytes)
-            VALUES ($1, $2, $3, 'account', $4, 'synthetic.pdf', $5, 'application/pdf', 10)`,
-        [fileId, organizationId, actor.userId, entityId, `${organizationId}/account/${entityId}/${fileId}-synthetic.pdf`]);
+            VALUES ($1, $2, $3, 'deal', $4, 'synthetic.pdf', $5, 'application/pdf', 10)`,
+        [fileId, organizationId, actor.userId, entityId, `${organizationId}/deal/${entityId}/${fileId}-synthetic.pdf`]);
         const remove = () => app.withActor(actor, (tx) => tx.execute(sql`UPDATE public.stored_files SET
             status = 'deleted', deleted_at = now(), deleted_by = ${actor.userId}::uuid
             WHERE id = ${fileId}::uuid RETURNING id`));

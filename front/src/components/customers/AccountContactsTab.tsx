@@ -8,7 +8,7 @@ import { ContactsTable } from '@/components/contacts/ContactsTable';
 import { ContactFormModal } from '@/components/contacts/ContactFormModal';
 import { Button } from '@/components/ui/button';
 
-export function AccountContactsTab({ account, onContactsChanged }: { account: { id: string; name: string }; onContactsChanged?: (contacts: ContactRecord[]) => void }) {
+export function AccountContactsTab({ account, onContactsChanged, canManage = true }: { canManage?: boolean; account: { id: string; name: string }; onContactsChanged?: (contacts: ContactRecord[]) => void }) {
     const { can } = usePermissions();
     const [contacts, setContacts] = useState<ContactRecord[]>([]);
     const [loading, setLoading] = useState(true);
@@ -36,13 +36,13 @@ export function AccountContactsTab({ account, onContactsChanged }: { account: { 
     return <div className="space-y-4" aria-busy={loading || deleting}>
         <div className="flex items-center justify-between gap-2">
             <h3 className="ds-type-section-title">Contatos da Conta</h3>
-            {can('contacts:create') && <Button type="button" onClick={() => { setEditing(null); setFormOpen(true); }}>Novo Contato</Button>}
+            {canManage && can('contacts:create') && <Button type="button" onClick={() => { setEditing(null); setFormOpen(true); }}>Novo Contato</Button>}
         </div>
         {error && <div role="alert" className="space-y-2 text-destructive-readable"><p>{error}</p><Button type="button" variant="outline" onClick={() => void load()}>Tentar novamente</Button></div>}
         {loading ? <p role="status">Carregando contatos…</p> : (!error || contacts.length > 0) && <ContactsTable
             contacts={contacts.map(contact => ({ ...contact, account: { id: account.id, name: account.name } }))}
-            onEdit={can('contacts:edit') ? contact => { setEditing(contacts.find(item => item.id === contact.id) ?? null); setFormOpen(true); } : undefined}
-            onDelete={can('contacts:delete') && !deleting ? id => void remove(id) : undefined} />}
+            onEdit={canManage && can('contacts:edit') ? contact => { setEditing(contacts.find(item => item.id === contact.id) ?? null); setFormOpen(true); } : undefined}
+            onDelete={canManage && can('contacts:delete') && !deleting ? id => void remove(id) : undefined} />}
         <ContactFormModal account={account} isOpen={formOpen} contact={editing ?? undefined}
             onClose={() => setFormOpen(false)} onSuccess={() => void load()} />
     </div>;

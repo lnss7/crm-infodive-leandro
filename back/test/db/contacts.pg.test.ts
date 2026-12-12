@@ -87,7 +87,7 @@ describe.skipIf(!pgDsn)('contacts inside accounts (Story 5.2)', () => {
     });
 
     it('allows one primary contact per account and rejects stale concurrent revisions', async () => {
-        const parent = await accountService.create(admin, { name: 'Primary parent' });
+        const parent = await accountService.create(seller, { name: 'Primary parent' });
         const first = await service.create(seller, { account_id: parent.id, name: 'First', is_primary: true });
         const second = await service.create(seller, { account_id: parent.id, name: 'Second', is_primary: true });
         const records = await service.list(admin, { account_id: parent.id });
@@ -104,6 +104,9 @@ describe.skipIf(!pgDsn)('contacts inside accounts (Story 5.2)', () => {
         const parent = await accountService.create(admin, { name: 'Authorization parent' });
         const contact = await service.create(admin, { account_id: parent.id, name: 'Protected' });
         for (const fn of [service.create, service.update, service.remove]) await expect(fn(operations, {})).rejects.toMatchObject({ code: 'CRM_FORBIDDEN' });
+        await expect(service.create(seller, { account_id: parent.id, name: 'Recusado' })).rejects.toMatchObject({ code: 'CRM_FORBIDDEN' });
+        await expect(service.update(seller, { account_id: parent.id, id: contact.id, revision: 0, name: 'Recusado' })).rejects.toMatchObject({ code: 'CRM_FORBIDDEN' });
+        await expect(db.withActor(seller, tx => tx.execute(sql`INSERT INTO public.contacts (account_id, name) VALUES (${parent.id}::uuid, 'Recusado')`))).rejects.toMatchObject({ cause: { code: '42501' } });
         await expect(service.remove(seller, { account_id: parent.id, id: contact.id })).rejects.toMatchObject({ code: 'CRM_FORBIDDEN' });
         const changed = await db.withActor(operations, tx => tx.execute(sql`UPDATE public.contacts SET name = 'forged' WHERE id = ${contact.id}::uuid RETURNING id`));
         expect(changed.rows).toHaveLength(0);
@@ -114,7 +117,7 @@ describe.skipIf(!pgDsn)('contacts inside accounts (Story 5.2)', () => {
     });
 
     it('keeps contact identity within the supplied account and rolls back contact changes when audit fails', async () => {
-        const parent = await accountService.create(admin, { name: 'Audit parent' });
+        const parent = await accountService.create(seller, { name: 'Audit parent' });
         const another = await accountService.create(admin, { name: 'Other parent' });
         const contact = await service.create(seller, { account_id: parent.id, name: 'Before', is_primary: true });
         await expect(service.remove(admin, { account_id: another.id, id: contact.id })).rejects.toMatchObject({ code: 'CRM_NOT_FOUND' });

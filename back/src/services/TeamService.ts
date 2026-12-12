@@ -1,3 +1,4 @@
+import { lockAccountSeller } from '../repositories/accounts-repository';
 import { CrmApiError } from '../contracts/api-rpc';
 import { archiveTeamMemberInputSchema, teamMemberFieldsSchema, teamMemberSchema, updateTeamMemberInputSchema } from '../contracts/team';
 import { ActorUnavailableError, withActor, type Actor, type ActorTransaction } from '../db/actor';
@@ -23,6 +24,7 @@ function authorize(actor: Actor) {
 
 async function lockAndAuthorize(tx: ActorTransaction, actor: Actor, memberIds: string[]) {
     await repository.lockTeamOrganization(tx);
+    for (const id of [...new Set(memberIds)].sort()) await lockAccountSeller(tx, id);
     const rows = await repository.lockTeamMembers(tx, [actor.userId, ...memberIds]);
     const current = rows.find((row) => row.id === actor.userId);
     if (!current || current.status !== 'active') throw new CrmApiError('CRM_UNAUTHENTICATED');

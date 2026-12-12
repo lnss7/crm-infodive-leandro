@@ -87,8 +87,8 @@ describe('team contracts and permission boundaries', () => {
 describe('portfolio transfer registry', () => {
     const tx = {} as ActorTransaction;
     const owners = { fromProfileId: ID, toProfileId: ORG };
-    it('registers leads and opportunities by default and supports an empty explicit list', async () => {
-        expect(REGISTERED_PORTFOLIO_DOMAINS).toEqual(['leads', 'opportunities']);
+    it('registers leads, accounts and opportunities by default and supports an empty explicit list', async () => {
+        expect(REGISTERED_PORTFOLIO_DOMAINS).toEqual(['leads', 'accounts', 'opportunities']);
         expect(await createPortfolioTransfer([])(tx, owners)).toEqual([]);
     });
     it('calls each registered repository in order with the same transaction and owners', async () => {

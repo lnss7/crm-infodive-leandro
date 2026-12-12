@@ -20,9 +20,12 @@ export const checkAccountContactLinks: AccountLinkChecker = async (tx, accountId
     return { linked: !!linked, reason: 'Não é possível excluir a Conta porque há Contatos vinculados.' };
 };
 
-export async function lockContactAccount(tx: ActorTransaction, accountId: string): Promise<void> {
-    const [parent] = await tx.select({ id: accounts.id }).from(accounts).where(eq(accounts.id, accountId)).for('update');
-    if (!parent) throw new CrmApiError('CRM_NOT_FOUND', 'Conta não encontrada.');
+export async function lockContactAccount(tx: ActorTransaction, accountId: string) {
+    const [locked] = await tx.select().from(accounts).where(eq(accounts.id, accountId)).for('update');
+    if (locked) return locked;
+    const [visible] = await tx.select({ id: accounts.id }).from(accounts).where(eq(accounts.id, accountId));
+    if (visible) throw new CrmApiError('CRM_FORBIDDEN');
+    throw new CrmApiError('CRM_NOT_FOUND', 'Conta não encontrada.');
 }
 
 export async function listContacts(tx: ActorTransaction, accountId: string): Promise<ContactRecord[]> {

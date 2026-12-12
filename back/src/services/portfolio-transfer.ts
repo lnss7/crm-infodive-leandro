@@ -1,5 +1,6 @@
 import { CrmApiError } from '../contracts/api-rpc';
 import type { ActorTransaction } from '../db/actor';
+import { transferOwnedAccounts } from '../repositories/accounts-repository';
 import { transferOpenLeads } from '../repositories/leads-repository';
 import { transferOpenOpportunities } from '../repositories/opportunities-repository';
 
@@ -8,14 +9,15 @@ export interface PortfolioOwners {
     readonly toProfileId: string;
 }
 export interface PortfolioTransferRegistration {
-    readonly domain: 'leads' | 'opportunities';
+    readonly domain: 'leads' | 'opportunities' | 'accounts';
     readonly transferOpenRecords: (tx: ActorTransaction, owners: PortfolioOwners) => Promise<number>;
 }
 
-// Only open Leads and Opportunities transfer with the portfolio.
-// Won opportunities and commission beneficiaries never transfer.
+// Accounts move before the remaining open Opportunities so both paths lock
+// the Account first. Closed Opportunities and commissions retain their owner.
 const registrations: readonly PortfolioTransferRegistration[] = [
     { domain: 'leads', transferOpenRecords: transferOpenLeads },
+    { domain: 'accounts', transferOpenRecords: transferOwnedAccounts },
     { domain: 'opportunities', transferOpenRecords: transferOpenOpportunities },
 ];
 

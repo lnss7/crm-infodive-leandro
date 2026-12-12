@@ -16,6 +16,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Badge } from '@/components/ui/badge';
 
 import type { Account, AccountBranch } from '@crm/back/contracts/account';
+import { AccountSellerField } from './AccountSellerField';
 import { AccountContactsTab } from './AccountContactsTab';
 import { DocumentsTab } from '@/components/shared/DocumentsTab';
 import {
@@ -32,6 +33,8 @@ interface ViewAccountModalProps {
     onEdit?: (account: Account) => void;
     onContactsChanged?: (contacts: import('@crm/back/contracts/contact').ContactRecord[]) => void;
     canUploadDocuments?: boolean;
+    canManageContacts?: boolean;
+    onTransferred?: (account: Account) => void;
     canDeleteDocuments?: boolean;
 }
 
@@ -55,6 +58,8 @@ export function ViewAccountModal({
     onEdit,
     onContactsChanged,
     canUploadDocuments = true,
+    canManageContacts,
+    onTransferred,
     canDeleteDocuments = true,
 }: ViewAccountModalProps) {
     const [activeTab, setActiveTab] = useState('overview');
@@ -196,6 +201,10 @@ export function ViewAccountModal({
                                 </dl>
                             </WorkspacePanel>
 
+                                {account.relationship_type === 'Cliente' && (
+                                    <AccountSellerField key={account.id} account={account} onTransferred={onTransferred} />
+                                )}
+
                                 {/* Tags */}
                                 {account.tags && account.tags.length > 0 && (
                                     <WorkspacePanel span="half">
@@ -222,7 +231,7 @@ export function ViewAccountModal({
 
                     {/* Contacts Tab */}
                     <TabsContent value="contacts" className="ds-detail-record-body m-0 flex-1 custom-scrollbar">
-                        <AccountContactsTab key={account.id} account={account} onContactsChanged={onContactsChanged} />
+                        <AccountContactsTab key={account.id} account={account} canManage={canManageContacts} onContactsChanged={onContactsChanged} />
                     </TabsContent>
 
                     {/* Branches Tab */}

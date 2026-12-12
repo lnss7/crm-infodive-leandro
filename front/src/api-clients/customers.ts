@@ -6,6 +6,8 @@ import type {
     AccountDocumentCategory,
     AccountDocumentRecord,
     AccountRecord,
+    AccountSeller,
+    AccountTransferInput,
     AccountUpdateInput,
 } from '@crm/back/contracts/account';
 import type { EntityDocument } from '@crm/back/contracts/document';
@@ -38,6 +40,8 @@ export function mapAccountRecord(record: AccountRecord): Account {
         id: record.id,
         organization_id: record.organization_id,
         revision: record.revision,
+        responsible_seller_id: record.responsible_seller_id,
+        responsible_seller_name: record.responsible_seller_name,
         name: record.name,
         cnpj: record.cnpj ?? '',
         ie: record.ie,
@@ -60,6 +64,13 @@ export function mapAccountRecord(record: AccountRecord): Account {
         created_at: record.created_at,
         updated_at: record.updated_at,
     };
+}
+
+export const listAccountSellers = () => callDomainApi<AccountSeller[]>(ENDPOINT, 'listAccountSellers');
+
+export async function transferAccount(input: AccountTransferInput): Promise<Account> {
+    const record = await callDomainApi<AccountRecord>(ENDPOINT, 'transferAccount', [input]);
+    return mapAccountRecord(record);
 }
 
 function mapAccountDocumentRecord(record: AccountDocumentRecord): EntityDocument {

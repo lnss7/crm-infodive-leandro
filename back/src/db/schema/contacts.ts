@@ -1,6 +1,6 @@
 import { sql } from 'drizzle-orm';
 import { boolean, check, index, integer, pgPolicy, pgRole, pgTable, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
-import { accounts } from './accounts';
+import { accounts, canWriteAccountChild } from './accounts';
 import { organizations } from './organizations';
 
 const app = pgRole('crm_app').existing();
@@ -33,11 +33,10 @@ export const contacts = pgTable('contacts', {
     pgPolicy('contacts_tenant_read', { for: 'select', to: app,
         using: sql`${table.organization_id} = ${org} AND ${actorWithRoles("'admin', 'vendedor', 'operacoes'")}` }),
     pgPolicy('contacts_commercial_insert', { for: 'insert', to: app,
-        withCheck: sql`${table.organization_id} = ${org} AND ${actorWithRoles("'admin', 'vendedor'")}
-            AND EXISTS (SELECT 1 FROM public.accounts parent WHERE parent.id = ${table.account_id} AND parent.organization_id = ${org})` }),
+        withCheck: sql`${table.organization_id} = ${org} AND ${canWriteAccountChild(table.account_id)}` }),
     pgPolicy('contacts_commercial_update', { for: 'update', to: app,
-        using: sql`${table.organization_id} = ${org} AND ${actorWithRoles("'admin', 'vendedor'")}`,
-        withCheck: sql`${table.organization_id} = ${org} AND ${actorWithRoles("'admin', 'vendedor'")}` }),
+        using: sql`${table.organization_id} = ${org} AND ${canWriteAccountChild(table.account_id)}`,
+        withCheck: sql`${table.organization_id} = ${org} AND ${canWriteAccountChild(table.account_id)}` }),
     pgPolicy('contacts_admin_delete', { for: 'delete', to: app,
         using: sql`${table.organization_id} = ${org} AND ${actorWithRoles("'admin'")}` }),
 ]);

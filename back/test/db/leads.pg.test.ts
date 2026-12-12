@@ -314,7 +314,7 @@ describe.skipIf(!pgDsn)('leads strict contract, own-scope RLS, audit and portfol
 
         const archiveResult = await teamService.archive(admin, { id: leavingSeller.userId, heirId: heirSeller.userId });
         expect(archiveResult.member.status).toBe('archived');
-        expect(archiveResult.transfers).toEqual([{ domain: 'leads', count: 2 }, { domain: 'opportunities', count: 0 }]);
+        expect(archiveResult.transfers).toEqual([{ domain: 'leads', count: 2 }, { domain: 'accounts', count: 0 }, { domain: 'opportunities', count: 0 }]);
 
         const rows = (await ops.query(
             `SELECT id, status, owner_id FROM public.leads WHERE id = ANY($1::uuid[])`,
@@ -335,7 +335,7 @@ describe.skipIf(!pgDsn)('leads strict contract, own-scope RLS, audit and portfol
 
         const archiveAudit = await auditEventsFor(leavingSeller.userId, 'profile.archived');
         expect(archiveAudit).toHaveLength(1);
-        expect(archiveAudit[0].after.details.transfers).toEqual([{ domain: 'leads', count: 2 }, { domain: 'opportunities', count: 0 }]);
+        expect(archiveAudit[0].after.details.transfers).toEqual([{ domain: 'leads', count: 2 }, { domain: 'accounts', count: 0 }, { domain: 'opportunities', count: 0 }]);
     });
 
     it('rejects writes without actor context (AD-17) via RLS/trigger', async () => {

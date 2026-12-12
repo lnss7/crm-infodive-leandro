@@ -1,4 +1,4 @@
-import { sql } from 'drizzle-orm';
+import { sql, type SQLWrapper } from 'drizzle-orm';
 import {
     check,
     index,
@@ -16,6 +16,7 @@ import { profiles } from './profiles';
 import { storedFiles } from './stored-files';
 
 const crmAppRole = pgRole('crm_app').existing();
+const migratorRole = pgRole('crm_migrator').existing();
 const currentOrganizationId = sql`NULLIF(current_setting('app.organization_id', true), '')::uuid`;
 const currentUserId = sql`NULLIF(current_setting('app.user_id', true), '')::uuid`;
 
@@ -28,8 +29,13 @@ const activeActorWithRoles = (rolesSql: string) => sql`EXISTS (
 )`;
 
 const activeAdmin = activeActorWithRoles(`'admin'`);
-const activeCommercial = activeActorWithRoles(`'admin', 'vendedor'`);
-const activeAnyRole = activeActorWithRoles(`'admin', 'vendedor', 'operacoes'`);
+const activeSeller = activeActorWithRoles(`'vendedor'`);
+const activeOperations = activeActorWithRoles(`'operacoes'`);
+const ownsAccount = (owner: SQLWrapper) => sql`(${activeAdmin} OR (${activeSeller} AND ${owner} = ${currentUserId}))`;
+export const canWriteAccountChild = (accountId: SQLWrapper) => sql`EXISTS (
+    SELECT 1 FROM public.accounts parent WHERE parent.id = ${accountId}
+      AND parent.organization_id = ${currentOrganizationId} AND ${ownsAccount(sql`parent.responsible_seller_id`)}
+)`;
 
 /**
  * Contas (empresas) da Organização (FR-5 / Story 5.1).
@@ -67,8 +73,11 @@ export const accounts = pgTable(
         revision: integer('revision').default(0).notNull(),
         created_at: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
         updated_at: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+        responsible_seller_id: uuid('responsible_seller_id').references(() => profiles.id, { onDelete: 'restrict' }),
     },
     (table) => [
+        index('accounts_org_seller_idx').on(table.organization_id, table.responsible_seller_id),
+        check('accounts_client_seller_check', sql`${table.responsible_seller_id} IS NULL OR ${table.relationship_type} = 'Cliente'`),
         index('accounts_org_name_idx').on(table.organization_id, table.name),
         index('accounts_org_relationship_idx').on(table.organization_id, table.relationship_type),
         uniqueIndex('accounts_org_cnpj_unique')
@@ -102,14 +111,22 @@ export const accounts = pgTable(
         pgPolicy('accounts_commercial_insert', {
             for: 'insert',
             to: crmAppRole,
-            withCheck: sql`${table.organization_id} = ${currentOrganizationId} AND ${activeCommercial}`,
+            withCheck: sql`${table.organization_id} = ${currentOrganizationId} AND (
+                (${activeAdmin} AND ${table.responsible_seller_id} IS NULL) OR
+                (${activeSeller} AND ${table.responsible_seller_id} IS NOT DISTINCT FROM
+                    CASE WHEN ${table.relationship_type} = 'Cliente' THEN ${currentUserId} END)
+            )`,
         }),
         pgPolicy('accounts_actor_update', {
             for: 'update',
             to: crmAppRole,
-            using: sql`${table.organization_id} = ${currentOrganizationId} AND ${activeAnyRole}`,
-            withCheck: sql`${table.organization_id} = ${currentOrganizationId} AND ${activeAnyRole}`,
+            using: sql`${table.organization_id} = ${currentOrganizationId} AND (${ownsAccount(table.responsible_seller_id)} OR ${activeOperations})`,
+            withCheck: sql`${table.organization_id} = ${currentOrganizationId} AND (${activeAdmin} OR ${activeOperations} OR ${activeSeller})`,
         }),
+        // Sole owner exception for transfer_account_seller() under FORCE RLS: only the session's organization.
+        pgPolicy('accounts_seller_transfer_read', { for: 'select', to: migratorRole, using: sql`${table.organization_id} = ${currentOrganizationId}` }),
+        pgPolicy('accounts_seller_transfer_update', { for: 'update', to: migratorRole,
+            using: sql`${table.organization_id} = ${currentOrganizationId}`, withCheck: sql`${table.organization_id} = ${currentOrganizationId}` }),
         pgPolicy('accounts_admin_delete', {
             for: 'delete',
             to: crmAppRole,
@@ -178,24 +195,24 @@ export const accountBranches = pgTable(
                     WHERE parent.id = ${table.account_id}
                       AND parent.organization_id = ${currentOrganizationId}
                 )
-                AND ${activeCommercial}`,
+                AND ${canWriteAccountChild(table.account_id)}`,
         }),
         pgPolicy('account_branches_actor_update', {
             for: 'update',
             to: crmAppRole,
-            using: sql`${table.organization_id} = ${currentOrganizationId} AND ${activeAnyRole}`,
+            using: sql`${table.organization_id} = ${currentOrganizationId} AND (${canWriteAccountChild(table.account_id)} OR ${activeOperations})`,
             withCheck: sql`${table.organization_id} = ${currentOrganizationId}
                 AND EXISTS (
                     SELECT 1 FROM public.accounts AS parent
                     WHERE parent.id = ${table.account_id}
                       AND parent.organization_id = ${currentOrganizationId}
                 )
-                AND ${activeAnyRole}`,
+                AND (${canWriteAccountChild(table.account_id)} OR ${activeOperations})`,
         }),
         pgPolicy('account_branches_commercial_delete', {
             for: 'delete',
             to: crmAppRole,
-            using: sql`${table.organization_id} = ${currentOrganizationId} AND ${activeCommercial}`,
+            using: sql`${table.organization_id} = ${currentOrganizationId} AND ${canWriteAccountChild(table.account_id)}`,
         }),
     ],
 );
@@ -259,16 +276,18 @@ export const accountDocuments = pgTable(
                     SELECT 1 FROM public.stored_files AS sf
                     WHERE sf.id = ${table.stored_file_id}
                       AND sf.organization_id = ${currentOrganizationId}
+                      AND sf.entity_type = 'account' AND sf.entity_id = ${table.account_id}
+                      AND sf.status = 'active'
                 )
-                AND ${activeCommercial}`,
+                AND ${canWriteAccountChild(table.account_id)}`,
         }),
         pgPolicy('account_documents_admin_update', {
             for: 'update',
             to: crmAppRole,
-            using: sql`${table.organization_id} = ${currentOrganizationId} AND ${activeAdmin}`,
+            using: sql`${table.organization_id} = ${currentOrganizationId} AND ${canWriteAccountChild(table.account_id)}`,
             withCheck: sql`${table.organization_id} = ${currentOrganizationId}
                 AND (${table.deleted_by} IS NULL OR ${table.deleted_by} = ${currentUserId})
-                AND ${activeAdmin}`,
+                AND ${canWriteAccountChild(table.account_id)}`,
         }),
         pgPolicy('account_documents_admin_delete', {
             for: 'delete',

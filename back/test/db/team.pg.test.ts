@@ -3,6 +3,8 @@ import { sql } from 'drizzle-orm';
 import type { Pool } from 'pg';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { createActorDatabase, ActorUnavailableError, type Actor, type ActorIdentity, type ActorTransaction } from '../../src/db/actor';
+import { createAccountsService } from '../../src/services/AccountService';
+import { createOpportunitiesService } from '../../src/services/DealService';
 import { createTeamService } from '../../src/services/TeamService';
 import { createTeamApi } from '../../src/api/team';
 import { createPortfolioTransfer } from '../../src/services/portfolio-transfer';
@@ -130,7 +132,8 @@ describe.skipIf(!pgDsn)('team lifecycle and portfolio transactions (Story 4.4)',
         const result = await service.archive(admin, { id: target.actor.userId, heirId: seller.userId });
         expect(await accountProviders(target.identity)).toEqual(['microsoft']);
         expect(await accountProviders(colleague.identity)).toEqual(['microsoft', 'microsoft-mail']);
-        expect(result.member.status).toBe('archived'); expect(result.transfers).toEqual([{ domain: 'leads', count: 0 }, { domain: 'opportunities', count: 0 }]);
+        expect(result.member.status).toBe('archived');
+        expect(result.transfers).toEqual([{ domain: 'leads', count: 0 }, { domain: 'accounts', count: 0 }, { domain: 'opportunities', count: 0 }]);
         await expect(app.resolveActor(target.identity)).rejects.toBeInstanceOf(ActorUnavailableError);
         const work = vi.fn(); await expect(app.withActor(target.actor, work)).rejects.toBeInstanceOf(ActorUnavailableError);
         expect(work).not.toHaveBeenCalled();
@@ -143,6 +146,49 @@ describe.skipIf(!pgDsn)('team lifecycle and portfolio transactions (Story 4.4)',
             actor_id: admin.userId,
             after: { details: { heir_id: seller.userId, mail_disconnected: true } },
         });
+    });
+
+    it('moves owned accounts to a seller heir and keeps closed opportunities with the archived seller', async () => {
+        const target = (await seedActor(org, 'vendedor')).actor;
+        const accounts = createAccountsService({ runWithActor: app.withActor });
+        const opportunities = createOpportunitiesService({ runWithActor: app.withActor });
+        const account = await accounts.create(target, { name: 'Conta da carteira arquivada' });
+        const createDeal = () => opportunities.create(target, { title: 'Oportunidade sintética', company: account.name, account_id: account.id });
+        const open = await createDeal();
+        const closed = await createDeal();
+        await ops.query("UPDATE deals SET stage='won', won_at=now() WHERE id=$1", [closed.id]);
+        const result = await service.archive(admin, { id: target.userId, heirId: seller.userId });
+        expect(result.transfers).toContainEqual({ domain: 'accounts', count: 1 });
+        expect(await accounts.get(seller, { id: account.id })).toMatchObject({ responsible_seller_id: seller.userId });
+        const rows = (await fixtures.query('SELECT id, owner_id FROM deals WHERE account_id=$1', [account.id])).rows;
+        expect(rows).toEqual(expect.arrayContaining([
+            { id: open.id, owner_id: seller.userId },
+            { id: closed.id, owner_id: target.userId },
+        ]));
+        const events = await fixtures.query('SELECT actor_id, "before", "after" FROM audit_events WHERE entity_id=$1 AND action=$2',
+            [account.id, 'account.seller_transferred']);
+        expect(events.rows).toEqual([{
+            actor_id: admin.userId,
+            before: { responsible_seller_id: target.userId },
+            after: { responsible_seller_id: seller.userId, open_opportunities_transferred: 1 },
+        }]);
+    });
+
+    it('keeps an archived seller from receiving an account during a concurrent assignment', async () => {
+        const target = (await seedActor(org, 'vendedor')).actor;
+        const accounts = createAccountsService({ runWithActor: app.withActor });
+        const account = await accounts.create(admin, { name: 'Conta em atribuição simultânea' });
+        const [assignment, archive] = await Promise.allSettled([
+            accounts.transfer(admin, { id: account.id, revision: account.revision, seller_id: target.userId }),
+            service.archive(admin, { id: target.userId, heirId: seller.userId }),
+        ]);
+
+        expect(archive).toMatchObject({ status: 'fulfilled', value: { member: { status: 'archived' } } });
+        if (assignment.status === 'rejected') {
+            expect(assignment.reason).toMatchObject({ code: 'CRM_VALIDATION' });
+        }
+        expect((await accounts.get(admin, { id: account.id })).responsible_seller_id)
+            .toBe(assignment.status === 'fulfilled' ? seller.userId : null);
     });
 
     it('prevents self-archive and demoting the only active admin', async () => {

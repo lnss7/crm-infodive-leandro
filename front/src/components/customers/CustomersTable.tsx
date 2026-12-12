@@ -8,6 +8,7 @@ import { cn } from '@/lib/utils';
 
 interface CustomersTableProps {
     accounts: Account[];
+    canEditAccount?: (account: Account) => boolean;
     onEdit?: (account: Account) => void;
     onDelete?: (id: string) => void;
     onView?: (account: Account) => void;
@@ -18,7 +19,7 @@ const statusColors: Record<string, string> = {
     Inativo: 'bg-destructive-subtle text-destructive-readable dark:bg-destructive/30 dark:text-destructive-readable',
 };
 
-export function CustomersTable({ accounts, onEdit, onDelete, onView }: CustomersTableProps) {
+export function CustomersTable({ accounts, onEdit, onDelete, onView, canEditAccount }: CustomersTableProps) {
     return (
         <div role="region" aria-label="Tabela de empresas" tabIndex={0} data-qa-region="directory-table" className="min-w-0 max-w-full overflow-x-auto focus-ring bg-card border border-border rounded-[var(--radius-panel)]">
             <table aria-label="Empresas" className="w-full md:min-w-[var(--ds-directory-table-min-width)] ds-directory-data ds-type-table ds-directory-responsive">
@@ -93,7 +94,7 @@ export function CustomersTable({ accounts, onEdit, onDelete, onView }: Customers
                                 <td>
                                     <div className="flex justify-end"><RowActionsMenu label={`Ações da empresa ${account.name}`} actions={[
                                         onView && {label:'Abrir detalhes', ariaLabel:`Abrir detalhes da empresa ${account.name}`, onAction:()=>onView(account)},
-                                        onEdit && {label:'Editar', ariaLabel:`Editar empresa ${account.name}`, icon:Pencil, onAction:()=>onEdit(account)},
+                                        onEdit && (canEditAccount?.(account) ?? true) && {label:'Editar', ariaLabel:`Editar empresa ${account.name}`, icon:Pencil, onAction:()=>onEdit(account)},
                                         onDelete && {label:'Excluir', ariaLabel:`Excluir empresa ${account.name}`, icon:Trash2, destructive:true, onAction:()=>onDelete(account.id)},
                                     ]} /></div>
                                 </td>

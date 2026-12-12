@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, isNull, ne, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNull, ne, sql } from 'drizzle-orm';
 import { CrmApiError } from '../contracts/api-rpc';
 import {
     accountBranchRecordSchema,
@@ -15,6 +15,8 @@ import {
     accountDocuments,
     accounts,
     contacts,
+    opportunities,
+    profiles,
     storedFiles,
     type AccountBranchRow,
     type AccountDocumentRow,
@@ -22,12 +24,13 @@ import {
     type ContactRow,
     type StoredFileRow,
 } from '../db/schema';
+import { OPEN_OPPORTUNITY_STAGES } from '../domain/opportunity';
 import type {
     NormalizedAccountData,
     NormalizedBillingData,
     NormalizedBranchData,
 } from '../domain/account-validation';
-import { appendAuditEvent } from './audit-events-repository';
+import { appendAuditEvent, appendAuditEvents } from './audit-events-repository';
 import { checkAccountContactLinks, serializeContactRow } from './contacts-repository';
 
 export interface AccountLinkCheckResult {
@@ -108,7 +111,7 @@ function serializeBranch(row: AccountBranchRow): AccountBranchRecord {
     });
 }
 
-function serializeAccount(row: AccountRow, branches: readonly AccountBranchRow[], contactRows: readonly ContactRow[] = []): AccountRecord {
+function serializeAccount(row: AccountRow, branches: readonly AccountBranchRow[], contactRows: readonly ContactRow[] = [], sellerName: string | null = null): AccountRecord {
     return accountRecordSchema.parse({
         id: row.id,
         organization_id: row.organization_id,
@@ -130,6 +133,8 @@ function serializeAccount(row: AccountRow, branches: readonly AccountBranchRow[]
         tags: row.tags ?? [],
         description: row.description,
         revision: row.revision,
+        responsible_seller_id: row.responsible_seller_id,
+        responsible_seller_name: sellerName,
         branches: branches.map(serializeBranch),
         contacts: contactRows.map(serializeContactRow),
         created_at: toIso(row.created_at),
@@ -155,10 +160,11 @@ function serializeAccountDocument(doc: AccountDocumentRow, file: StoredFileRow):
 }
 
 export async function listAccounts(tx: ActorTransaction): Promise<AccountRecord[]> {
-    const [accountRows, branchRows, contactRows] = await Promise.all([
+    const [accountRows, branchRows, contactRows, sellers] = await Promise.all([
         tx.select().from(accounts).orderBy(asc(accounts.name), asc(accounts.id)),
         tx.select().from(accountBranches).orderBy(asc(accountBranches.name), asc(accountBranches.id)),
         tx.select().from(contacts).orderBy(asc(contacts.name), asc(contacts.id)),
+        tx.select({ id: profiles.id, name: profiles.name }).from(profiles),
     ]);
 
     const branchesByAccount = new Map<string, AccountBranchRow[]>();
@@ -173,7 +179,15 @@ export async function listAccounts(tx: ActorTransaction): Promise<AccountRecord[
         const current = contactsByAccount.get(contact.account_id) ?? [];
         current.push(contact); contactsByAccount.set(contact.account_id, current);
     }
-    return accountRows.map((row) => serializeAccount(row, branchesByAccount.get(row.id) ?? [], contactsByAccount.get(row.id) ?? []));
+    const sellerNames = new Map(sellers.map(({ id, name }) => [id, name]));
+    return accountRows.map((row) => serializeAccount(row, branchesByAccount.get(row.id) ?? [],
+        contactsByAccount.get(row.id) ?? [], sellerNames.get(row.responsible_seller_id ?? '') ?? null));
+}
+
+async function findSellerName(tx: ActorTransaction, sellerId: string | null) {
+    if (!sellerId) return null;
+    const [seller] = await tx.select({ name: profiles.name }).from(profiles).where(eq(profiles.id, sellerId));
+    return seller?.name ?? null;
 }
 
 export async function findAccountById(tx: ActorTransaction, accountId: string): Promise<AccountRecord | null> {
@@ -185,7 +199,7 @@ export async function findAccountById(tx: ActorTransaction, accountId: string): 
         .where(eq(accountBranches.account_id, accountId))
         .orderBy(asc(accountBranches.name), asc(accountBranches.id));
     const contactRows = await tx.select().from(contacts).where(eq(contacts.account_id, accountId)).orderBy(asc(contacts.name), asc(contacts.id));
-    return serializeAccount(accountRow, branchRows, contactRows);
+    return serializeAccount(accountRow, branchRows, contactRows, await findSellerName(tx, accountRow.responsible_seller_id));
 }
 
 async function insertBranchesForAccount(
@@ -260,7 +274,7 @@ export async function insertAccount(
         const branchRows = data.branches?.length
             ? await insertBranchesForAccount(tx, accountRow.id, data.branches)
             : [];
-        const record = serializeAccount(accountRow, branchRows);
+        const record = serializeAccount(accountRow, branchRows, [], await findSellerName(tx, accountRow.responsible_seller_id));
         await appendAuditEvent(tx, {
             action: 'account.created',
             entity: 'accounts',
@@ -309,8 +323,12 @@ export async function updateAccountFull(
         throw new CrmApiError('CRM_CONFLICT');
     }
 
+    if (locked.account.responsible_seller_id && data.relationship_type !== 'Cliente') {
+        throw new CrmApiError('CRM_VALIDATION', 'Uma Conta com vendedor responsável deve permanecer como cliente.');
+    }
     const contactRows = await tx.select().from(contacts).where(eq(contacts.account_id, accountId)).orderBy(asc(contacts.name), asc(contacts.id));
-    const beforeSnapshot = serializeAccount(locked.account, locked.branches, contactRows);
+    const sellerName = await findSellerName(tx, locked.account.responsible_seller_id);
+    const beforeSnapshot = serializeAccount(locked.account, locked.branches, contactRows, sellerName);
 
     try {
         const [updatedAccount] = await tx
@@ -403,7 +421,7 @@ export async function updateAccountFull(
                 .orderBy(asc(accountBranches.name), asc(accountBranches.id));
         }
 
-        const afterSnapshot = serializeAccount(updatedAccount, finalBranches, contactRows);
+        const afterSnapshot = serializeAccount(updatedAccount, finalBranches, contactRows, sellerName);
         await appendAuditEvent(tx, {
             action: 'account.updated',
             entity: 'accounts',
@@ -434,7 +452,8 @@ export async function updateAccountBilling(
     }
 
     const contactRows = await tx.select().from(contacts).where(eq(contacts.account_id, accountId)).orderBy(asc(contacts.name), asc(contacts.id));
-    const beforeSnapshot = serializeAccount(locked.account, locked.branches, contactRows);
+    const sellerName = await findSellerName(tx, locked.account.responsible_seller_id);
+    const beforeSnapshot = serializeAccount(locked.account, locked.branches, contactRows, sellerName);
 
     try {
         const [updatedAccount] = await tx
@@ -492,7 +511,7 @@ export async function updateAccountBilling(
                 .orderBy(asc(accountBranches.name), asc(accountBranches.id));
         }
 
-        const afterSnapshot = serializeAccount(updatedAccount, finalBranches, contactRows);
+        const afterSnapshot = serializeAccount(updatedAccount, finalBranches, contactRows, sellerName);
         await appendAuditEvent(tx, {
             action: 'account.billing_updated',
             entity: 'accounts',
@@ -787,6 +806,61 @@ export async function softDeleteAccountDocument(
 
         return { id: updatedDoc.id, stored_file_id: updatedDoc.stored_file_id };
     } catch (error) {
+        rethrowConstraintConflict(error);
+    }
+}
+
+
+/** Serialize seller assignment with team changes to the destination profile. */
+export async function lockAccountSeller(tx: ActorTransaction, sellerId: string) {
+    await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(
+        'account-seller:' || current_setting('app.organization_id') || ':' || ${sellerId}::uuid::text, 0
+    ))`);
+}
+
+export function listAccountSellers(tx: ActorTransaction) {
+    return tx.select({ id: profiles.id, name: profiles.name }).from(profiles)
+        .where(and(eq(profiles.role, 'vendedor'), eq(profiles.status, 'active')))
+        .orderBy(asc(profiles.name), asc(profiles.id));
+}
+
+/** Changes the responsible seller through the database function; returns the ids of the Opportunities it moved. */
+export async function transferAccountSeller(tx: ActorTransaction, accountId: string, sellerId: string): Promise<string[]> {
+    try {
+        const result = await tx.execute(sql`SELECT public.transfer_account_seller(${accountId}::uuid, ${sellerId}::uuid) AS moved`);
+        const moved = (result.rows[0] as { moved: string[] | null } | undefined)?.moved;
+        return moved ?? [];
+    } catch (error) {
+        const code = extractPgErrorCode(error);
+        if (code === '42501') throw new CrmApiError('CRM_FORBIDDEN');
+        if (code === '22023') throw new CrmApiError('CRM_VALIDATION', 'Escolha um vendedor ativo da organização.');
+        rethrowConstraintConflict(error);
+    }
+}
+
+export async function transferOwnedAccounts(tx: ActorTransaction, owners: { fromProfileId: string; toProfileId: string }) {
+    try {
+        // Counted before the update; the open Opportunities themselves move in the portfolio's next step.
+        const open = await tx.select({ account_id: opportunities.account_id, total: sql<number>`count(*)::int` })
+            .from(opportunities)
+            .innerJoin(accounts, eq(accounts.id, opportunities.account_id))
+            .where(and(eq(accounts.responsible_seller_id, owners.fromProfileId), eq(opportunities.owner_id, owners.fromProfileId),
+                inArray(opportunities.stage, [...OPEN_OPPORTUNITY_STAGES])))
+            .groupBy(opportunities.account_id);
+        const openByAccount = new Map(open.map(row => [row.account_id, row.total]));
+        const moved = await tx.update(accounts)
+            .set({ responsible_seller_id: owners.toProfileId })
+            .where(eq(accounts.responsible_seller_id, owners.fromProfileId)).returning({ id: accounts.id });
+        await appendAuditEvents(tx, moved.map(({ id }) => ({
+            action: 'account.seller_transferred', entity: 'accounts', entity_id: id,
+            before: { responsible_seller_id: owners.fromProfileId },
+            after: { responsible_seller_id: owners.toProfileId, open_opportunities_transferred: openByAccount.get(id) ?? 0 },
+        })));
+        return moved.length;
+    } catch (error) {
+        if (extractPgErrorCode(error) === '22023') {
+            throw new CrmApiError('CRM_VALIDATION', 'Escolha um vendedor ativo como herdeiro das Contas.');
+        }
         rethrowConstraintConflict(error);
     }
 }

@@ -30,9 +30,16 @@ describe('FR-3 permissions and record scope', () => {
         expect(canAccessPermission(actor, permission, own)).toBe(false);
     });
 
-    it('allows all accounts/contacts to sellers and limits operations to billing fields', () => {
-        for (const permission of ['clients:read', 'clients:create', 'clients:edit', 'contacts:read', 'contacts:create', 'contacts:edit'] as const) {
+    it('shares account reads and scopes account mutations to the responsible seller or Admin', () => {
+        for (const permission of ['clients:read', 'clients:create', 'contacts:read'] as const) {
             expect(canAccessPermission(actor, permission, { ...own, ownerId: 'other' })).toBe(true);
+        }
+        for (const permission of ['clients:edit', 'clients:transfer', 'clients:delete_document', 'contacts:create', 'contacts:edit'] as const) {
+            expect(canAccessPermission(actor, permission, own)).toBe(true);
+            expect(canAccessPermission(actor, permission, { ...own, ownerId: 'other' })).toBe(false);
+            expect(canAccessPermission(actor, permission, { ...own, ownerId: null })).toBe(false);
+            expect(canAccessPermission({ ...actor, role: 'admin' }, permission, { ...own, ownerId: null })).toBe(true);
+            expect(canAccessPermission({ ...actor, role: 'operacoes' }, permission, own)).toBe(false);
         }
         expect(canAccessPermission({ ...actor, role: 'operacoes' }, 'clients:edit_billing', own)).toBe(true);
         expect(canAccessPermission({ ...actor, role: 'operacoes' }, 'contacts:edit', own)).toBe(false);

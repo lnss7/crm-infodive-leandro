@@ -30,16 +30,17 @@ function errorMessage(error: unknown, fallback: string): string {
 }
 
 export default function CustomersClientPage({ initialAccounts }: CustomersClientPageProps) {
-    const { can } = usePermissions();
+    const { can, profile } = usePermissions();
     const canCreate = can('clients:create');
     const canImport = can('clients:import');
     const canEditAll = can('clients:edit');
     const canEditBilling = can('clients:edit_billing');
-    const canEdit = canEditAll || canEditBilling;
+    const canManage = (account: Account) => canEditAll && (
+        profile?.role === 'admin' || Boolean(profile?.id && profile.id === account.responsible_seller_id)
+    );
+    const canEditAccount = (account: Account) => canEditBilling || canManage(account);
     const billingOnly = !canEditAll && canEditBilling;
     const canDelete = can('clients:delete');
-    const canUploadDocs = can('clients:edit');
-    const canDeleteDocs = can('files:delete');
 
     const [accounts, setAccounts] = useState<Account[]>(initialAccounts ?? []);
     const [loading, setLoading] = useState(initialAccounts === undefined);
@@ -112,7 +113,7 @@ export default function CustomersClientPage({ initialAccounts }: CustomersClient
     };
 
     const handleEdit = (customer: Account) => {
-        if (!canEdit) return;
+        if (!canEditAccount(customer)) return;
         setEditingAccount(customer);
         setIsModalOpen(true);
     };
@@ -300,7 +301,7 @@ export default function CustomersClientPage({ initialAccounts }: CustomersClient
                                 <CustomerCard
                                     key={account.id}
                                     customer={account}
-                                    onEdit={canEdit ? handleEdit : undefined}
+                                    onEdit={canEditAccount(account) ? handleEdit : undefined}
                                     onDelete={canDelete ? handleDelete : undefined}
                                     onView={handleView}
                                 />
@@ -309,7 +310,8 @@ export default function CustomersClientPage({ initialAccounts }: CustomersClient
                     ) : (
                         <CustomersTable
                             accounts={filteredAccounts}
-                            onEdit={canEdit ? handleEdit : undefined}
+                            onEdit={handleEdit}
+                            canEditAccount={canEditAccount}
                             onDelete={canDelete ? handleDelete : undefined}
                             onView={handleView}
                         />
@@ -348,9 +350,11 @@ export default function CustomersClientPage({ initialAccounts }: CustomersClient
                 open={isViewModalOpen}
                 onOpenChange={setIsViewModalOpen}
                 account={viewingAccount}
-                onEdit={canEdit ? handleEdit : undefined}
-                canUploadDocuments={canUploadDocs}
-                canDeleteDocuments={canDeleteDocs}
+                onEdit={viewingAccount && canEditAccount(viewingAccount) ? handleEdit : undefined}
+                canManageContacts={Boolean(viewingAccount && canManage(viewingAccount))}
+                canUploadDocuments={Boolean(viewingAccount && canManage(viewingAccount))}
+                canDeleteDocuments={Boolean(viewingAccount && canManage(viewingAccount) && can('clients:delete_document'))}
+                onTransferred={viewingAccount && canManage(viewingAccount) && can('clients:transfer') ? handleSaved : undefined}
             />
 
         </WorkspaceFrame>

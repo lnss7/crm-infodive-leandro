@@ -187,7 +187,7 @@ describe.skipIf(!pgDsn)('stored_files RLS, actor trigger, audit and lifecycle (P
             service.authorizeUpload(
                 sellerA1,
                 {
-                    entity_type: 'account',
+                    entity_type: 'deal',
                     entity_id: entityId,
                     file_name: 'bloqueado.pdf',
                     content_type: 'application/pdf',
@@ -199,7 +199,7 @@ describe.skipIf(!pgDsn)('stored_files RLS, actor trigger, audit and lifecycle (P
         expect(bucket.createPresignedUploadUrl).not.toHaveBeenCalled();
 
         const created = await service.authorizeUpload(sellerA1, {
-            entity_type: 'account',
+            entity_type: 'deal',
             entity_id: entityId,
             file_name: 'autor.pdf',
             content_type: 'application/pdf',

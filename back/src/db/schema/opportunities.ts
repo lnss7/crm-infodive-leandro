@@ -87,6 +87,12 @@ export const opportunities = pgTable('deals', {
         pgPolicy('deals_commercial_insert', { for: 'insert', to: app, withCheck: sql`${commercial} AND ${relations} AND ${table.stage} IN ('qualification','proposal','negotiation')` }),
         pgPolicy('deals_commercial_update', { for: 'update', to: app, using: commercial,
             withCheck: sql`${commercial} AND ${relations} AND (${table.stage} <> 'won' OR num_nonnulls(${table.closing_evidence_file_id}, ${table.closing_evidence_proposal_id}) = 1)` }),
+        // Sole owner exception for transfer_account_seller() under FORCE RLS: only the session's organization,
+        // and only open Opportunities can be written.
+        pgPolicy('deals_account_transfer_read', { for: 'select', to: migrator, using: sql`${table.organization_id} = ${org}` }),
+        pgPolicy('deals_account_transfer_update', { for: 'update', to: migrator,
+            using: sql`${table.organization_id} = ${org} AND ${table.stage} IN ('qualification','proposal','negotiation')`,
+            withCheck: sql`${table.organization_id} = ${org} AND ${table.stage} IN ('qualification','proposal','negotiation')` }),
         pgPolicy('deals_admin_delete', { for: 'delete', to: app, using: sql`${table.organization_id} = ${org} AND ${admin} AND ${table.stage} IN ('qualification','proposal','negotiation')` }),
     ];
 });

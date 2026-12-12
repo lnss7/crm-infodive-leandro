@@ -56,6 +56,8 @@ export interface Account {
     id: string;
     organization_id: string;
     revision?: number;
+    responsible_seller_id?: string | null;
+    responsible_seller_name?: string | null;
     name: string;
     cnpj: string;
     ie: string;
@@ -143,6 +145,14 @@ export const accountUpdateInputSchema = accountCreateInputSchema.extend({
     revision: z.number().int().nonnegative(),
 });
 
+export const accountTransferInputSchema = z.strictObject({
+    id: z.uuid(),
+    revision: z.number().int().nonnegative(),
+    seller_id: z.uuid(),
+});
+export type AccountSeller = { id: string; name: string };
+export type AccountTransferInput = z.infer<typeof accountTransferInputSchema>;
+
 export const accountBillingUpdateInputSchema = z.strictObject({
     id: z.uuid(),
     revision: z.number().int().nonnegative(),
@@ -184,6 +194,8 @@ export const accountBranchRecordSchema = z.strictObject({
 });
 
 export const accountRecordSchema = z.strictObject({
+    responsible_seller_id: z.uuid().nullable().default(null),
+    responsible_seller_name: z.string().nullable().default(null),
     id: z.uuid(),
     organization_id: z.uuid(),
     name: z.string().min(1).max(200),
@@ -258,6 +270,7 @@ export const accountDocumentRecordSchema = z.strictObject({
 export const accountListArgsSchema = z.tuple([]);
 export const accountGetArgsSchema = z.tuple([accountIdInputSchema]);
 export const accountCreateArgsSchema = z.tuple([accountCreateInputSchema]);
+export const accountTransferArgsSchema = z.tuple([accountTransferInputSchema]);
 export const accountUpdateArgsSchema = z.tuple([accountUpdateInputSchema]);
 export const accountBillingUpdateArgsSchema = z.tuple([accountBillingUpdateInputSchema]);
 export const accountDeleteArgsSchema = z.tuple([accountIdInputSchema]);
