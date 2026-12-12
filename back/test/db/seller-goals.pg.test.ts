@@ -187,6 +187,7 @@ describe.skipIf(!pgDsn)('seller goals, RLS and transactional audit (Story 9.5)',
                 ($1,$2,'Opcional comprado',1,'one_time',true,true,'hardware',false,'BRL',false,300,0,300,5),
                 ($1,$2,'Opcional recusado',1,'one_time',true,false,'hardware',false,'BRL',false,900,0,900,5)`, [owner.organizationId, id]);
             if (at) await ops.query(`UPDATE deals SET stage='won', won_at=$2 WHERE id=$1`, [id, at]);
+            return id;
         }
 
         await seedSale(sellerA, '2026-04-01T02:59:59Z');
@@ -210,6 +211,14 @@ describe.skipIf(!pgDsn)('seller goals, RLS and transactional audit (Story 9.5)',
         expect(await service.list(sellerA, filters)).toEqual(all.filter(goal => goal.seller_id === sellerA.userId));
         await expect(service.list(operations, filters)).rejects.toMatchObject({ code: 'CRM_FORBIDDEN' });
         expect(await service.list(foreignAdmin, filters)).toMatchObject([{ seller_id: foreignSeller.userId, achieved_cents: 200_000 }]);
+
+        // 13.9: a cancelled sale leaves the Goal; before the cancellation it counted.
+        const cancelled = await seedSale(sellerB, '2026-05-10T12:00:00Z');
+        const achieved = async () => (await service.list(admin, filters)).find(goal => goal.id === other.id)?.achieved_cents;
+        expect(await achieved()).toBe(400_000);
+        await ops.query(`UPDATE deals SET cancelled_at = now(), cancelled_by = $2, cancel_reason = 'Motivo sintético' WHERE id = $1`,
+            [cancelled, admin.userId]);
+        expect(await achieved()).toBe(200_000);
     });
 
     it('writes several goals in one transaction or none, as applying a scenario will need (Story 9.7)', async () => {

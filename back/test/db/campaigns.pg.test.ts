@@ -102,6 +102,10 @@ describe.skipIf(!pgDsn)('campaigns, RLS, progress and transactional audit (Story
         expect((await service.list(sellerA)).scope).toBe('own');
         expect(await progressOf(sellerA, campaign.id)).toEqual({ achieved_cents: 10_000, percent_bps: 1000, opportunity_count: 1 });
         expect(await progressOf(sellerB, campaign.id)).toMatchObject({ achieved_cents: 25_000 });
+        // 13.9: a cancelled sale leaves the Campaign progress.
+        await ops.query(`UPDATE deals SET cancelled_at = now(), cancelled_by = $2, cancel_reason = 'Motivo sintético'
+            WHERE owner_id = $1 AND value = 100`, [sellerA.userId, admin.userId]);
+        expect(await progressOf(sellerA, campaign.id)).toEqual({ achieved_cents: 0, percent_bps: 0, opportunity_count: 0 });
         expect((await service.list(foreignAdmin)).campaigns).toEqual([]);
         await expect(service.list(operations)).rejects.toMatchObject({ code: 'CRM_FORBIDDEN' });
     });

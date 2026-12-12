@@ -1,4 +1,4 @@
-import { and, eq, gte, inArray, isNotNull, lt, sql } from 'drizzle-orm';
+import { and, eq, gte, inArray, isNotNull, isNull, lt, sql } from 'drizzle-orm';
 import { CrmApiError } from '../contracts/api-rpc';
 import { sellerGoalSchema, type SellerGoal, type SellerGoalCreate, type SellerGoalFilters, type SellerGoalUpdate } from '../contracts/seller-goals';
 import type { Actor, ActorTransaction } from '../db/actor';
@@ -31,8 +31,8 @@ export async function listSellerGoals(tx: ActorTransaction, actor: Actor, filter
     return rows.map(({ goal, name }) => project(goal, name));
 }
 
-/** Único filtro de venda que conta para Meta. Cancelamento (13.9) acrescenta a condição aqui. */
-const countedGoalSale = () => and(eq(opportunities.stage, 'won'), isNotNull(opportunities.won_at));
+/** Único filtro de venda que conta para Meta; venda cancelada (13.9) sai da conta. */
+const countedGoalSale = () => and(eq(opportunities.stage, 'won'), isNotNull(opportunities.won_at), isNull(opportunities.cancelled_at));
 
 export async function listGoalSales(tx: ActorTransaction, goals: readonly SellerGoal[]) {
     if (!goals.length) return [];
