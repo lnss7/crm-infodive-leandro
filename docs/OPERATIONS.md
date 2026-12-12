@@ -4,6 +4,8 @@ Informações que **não estão no código** e que alguém precisa saber antes d
 
 ## 1. Ambientes
 
+> **Desatualizado (2026-12-12):** as seções 1, 2, 4, 5, 6, 7 e 8 ainda descrevem o Supabase e módulos que saíram. O estado atual e o que falta estão em `_bmad-output/planning-artifacts/o-que-falta-release-1.md`; a reescrita deste arquivo é a história 11.4.
+
 | Ambiente | Onde | Observação |
 | --- | --- | --- |
 | Produção | Supabase `mpmhmjepmmpxbsmekldf` (PostgreSQL 17, plano Free) e Vercel, a partir da `main` | Sem PITR; não há backup comprovado |
@@ -18,7 +20,7 @@ Informações que **não estão no código** e que alguém precisa saber antes d
   - atualizar `SUPABASE_SERVICE_ROLE_KEY` na Vercel;
   - pedir ao suporte do GitHub que remova as refs de PR e as visualizações em cache.
 - [ ] **Confirmação de e-mail** precisa estar ativa no Auth de produção antes da migration de convites (seção 3).
-- [ ] **Propostas duplicadas** (observado em 2026-11-30): 4 grupos com número repetido (8 rascunhos) e 6 grupos com versão repetida (100 propostas, 2 emitidas), numa só organização. Ainda não existe unique em número/versão. A correção é feita com `back/scripts/crm-legacy-proposal-reconcile.py` (seção 5), antes da importação dos dados na entrada em produção (história 11.4), e não foi executada. O teste automático dele contra o banco saiu com o banco antigo (história 11.1): valide contra uma cópia antes do `apply`.
+- [x] **Propostas duplicadas** (observado em 2026-11-30 no Supabase): não precisa de correção. O banco antigo só tem dados de teste e é descartado na entrada em produção, sem migração de dados (NFR-22). O `back/scripts/crm-legacy-proposal-reconcile.py` ficou obsoleto e não deve ser usado.
 - [ ] **Perfil ativo sem `organization_id`**: será negado pelo RLS; não houve backfill. Há também divergência entre `auth.users` e `profiles`.
 - [ ] **Avisos do Supabase Advisor**: proteção contra senhas vazadas desligada e funções `SECURITY DEFINER` a revisar.
 - [ ] **Revogação de escrita direta (DML)** nas tabelas comerciais: antes de aplicar, levante integrações externas ou scripts antigos que escrevem direto nas tabelas, porque eles vão parar de funcionar.
@@ -140,7 +142,7 @@ Todos rodam em **modo relatório** por padrão. Para escrever, é preciso `--app
 | --- | --- | --- |
 | `crm-scheduled-automations.mjs` | `CRM_AUTOMATION_` | Automações diárias: rodam depois do horário configurado (America/Sao_Paulo), sem backfill, com um recibo por regra/deal/dia |
 | `crm-service-desk-escalations.mjs` | `CRM_SD_ESCALATION_` (+ `_RECIPIENT`) | Escalonamento de SLA vencido para gestor |
-| `crm-legacy-proposal-reconcile.py` | `CRM_LEGACY_REPAIR_` | Corrige as propostas duplicadas. Subcomandos `plan`, `apply`, `verify` e `rollback`. Exige DSN direta com TLS `verify-full` e plano revisado; guarde plano e recibos fora do repo (permissão 0600). Precisa de Python 3 e `psycopg[binary]` 3.2.10. Só o planejador tem teste automático (`back/test/test_legacy_proposal_reconcile.py`, sem banco); o teste contra o banco saiu com o banco antigo, então valide contra uma cópia antes do `apply` (cópia local: host `127.0.0.1`, banco `crm_transactions_test`, `CRM_LEGACY_REPAIR_ISOLATED=true`) |
+| `crm-legacy-proposal-reconcile.py` | `CRM_LEGACY_REPAIR_` | **Obsoleto, não usar.** Corrigia as propostas duplicadas do banco antigo do Supabase, que é descartado sem migração de dados (NFR-22). Pode ser apagado com o teste `back/test/test_legacy_proposal_reconcile.py` |
 
 **Seed inicial (Story 11.2):** `npm run db:seed` (em `back/`) cria a Organização e os perfis (1 a 50, ao menos um Admin) sem `ms_oid`; o vínculo com a conta Microsoft acontece no primeiro login, por e-mail (`resolve_actor`). Informe `SEED_DATABASE_URL` (papel `crm_ops`) e `SEED_FILE` (JSON fora do repo, modelo em `back/db/seed/seed.example.json`, ou `*.local.json`, ignorado pelo git) ou `SEED_ORGANIZATION_NAME` + `SEED_USERS_JSON`. Host não local exige `SEED_ALLOW_REMOTE=true`. Rodar de novo não duplica nem altera perfis existentes.
 
