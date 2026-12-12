@@ -9,7 +9,7 @@ import type { StorageBucketPort } from '../../src/repositories/storage-bucket-re
 import { createCampaignService } from '../../src/services/CampaignService';
 import { createClosingEvidenceService } from '../../src/services/ClosingEvidenceService';
 import { createOrdersService } from '../../src/services/OrderService';
-import { createOpportunitiesService } from '../../src/services/DealService';
+import { createOpportunitiesService } from '../../src/services/OpportunitiesService';
 import fixture from '../../../test/fixtures/characterization/closing/deal-closing-cases.json';
 import { pgDsn, useFoundationDatabase } from './pg-harness';
 

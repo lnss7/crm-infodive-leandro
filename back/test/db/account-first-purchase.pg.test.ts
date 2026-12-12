@@ -4,7 +4,7 @@ import type { Pool } from 'pg';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { createActorDatabase, type Actor } from '../../src/db/actor';
 import { createAccountsService } from '../../src/services/AccountService';
-import { createOpportunitiesService } from '../../src/services/DealService';
+import { createOpportunitiesService } from '../../src/services/OpportunitiesService';
 import { pgDsn, useFoundationDatabase } from './pg-harness';
 
 describe.skipIf(!pgDsn)('first purchase of an Account sees the whole Organization, not only the own sales (Story 13.3)', () => {

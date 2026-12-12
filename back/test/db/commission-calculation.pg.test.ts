@@ -5,7 +5,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { createActorDatabase, type Actor } from '../../src/db/actor';
 import { createAccountsService } from '../../src/services/AccountService';
 import { createCommissionRulesService } from '../../src/services/CommissionRulesService';
-import { createOpportunitiesService } from '../../src/services/DealService';
+import { createOpportunitiesService } from '../../src/services/OpportunitiesService';
 import { createOrdersService } from '../../src/services/OrderService';
 import { createProductService } from '../../src/services/ProductService';
 import { pgDsn, useFoundationDatabase } from './pg-harness';

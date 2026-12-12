@@ -3,7 +3,7 @@ import type { Pool } from 'pg';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createActorDatabase, type Actor } from '../../src/db/actor';
 import { createPipelineApi } from '../../src/api/pipeline';
-import { createOpportunitiesService } from '../../src/services/DealService';
+import { createOpportunitiesService } from '../../src/services/OpportunitiesService';
 import { pgDsn, useFoundationDatabase } from './pg-harness';
 
 describe.skipIf(!pgDsn)('losing an opportunity: reason, real date, owner, revision and audit (Story 6.6)', () => {

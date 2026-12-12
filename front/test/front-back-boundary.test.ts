@@ -104,8 +104,8 @@ describe('front -> back import boundary guard (AD-1, Story 3.6)', () => {
                     'export const load = getLeads;',
                 ].join('\n'),
                 'src/app/(dashboard)/deals/page.tsx': [
-                    "import { DealService } from '@crm/back/services/DealService';",
-                    'export const svc = DealService;',
+                    "import { createOpportunitiesService } from '@crm/back/services/OpportunitiesService';",
+                    'export const svc = createOpportunitiesService;',
                 ].join('\n'),
             },
             1,
@@ -218,7 +218,7 @@ describe('front -> back import boundary guard (AD-1, Story 3.6)', () => {
         mkdirSync(dirname(dealsPagePath), { recursive: true });
         writeFileSync(
             dealsPagePath,
-            "import { DealService } from '@crm/back/services/DealService';\nexport const s = DealService;\n",
+            "import { createOpportunitiesService } from '@crm/back/services/OpportunitiesService';\nexport const s = createOpportunitiesService;\n",
             'utf-8',
         );
         const refusedRaise = checkFrontBackBoundary({

@@ -3,7 +3,7 @@ import { sql } from 'drizzle-orm';
 import type { Pool } from 'pg';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { createActorDatabase, type Actor } from '../../src/db/actor';
-import { createOpportunitiesService } from '../../src/services/DealService';
+import { createOpportunitiesService } from '../../src/services/OpportunitiesService';
 import { createOrganizationSettingsService } from '../../src/services/SettingsService';
 import { pgDsn, useFoundationDatabase } from './pg-harness';
 

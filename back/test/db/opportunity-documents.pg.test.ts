@@ -3,7 +3,7 @@ import type { Pool } from 'pg';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { createActorDatabase, type Actor } from '../../src/db/actor';
 import type { StorageBucketPort } from '../../src/repositories/storage-bucket-repository';
-import { createOpportunitiesService } from '../../src/services/DealService';
+import { createOpportunitiesService } from '../../src/services/OpportunitiesService';
 import { createOpportunityDocumentsService } from '../../src/services/OpportunityDocumentsService';
 import { pgDsn, useFoundationDatabase } from './pg-harness';
 

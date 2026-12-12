@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { Actor } from '../src/db/actor';
 import { createPipelineApi } from '../src/api/pipeline';
 import { handleSettingsApi } from '../src/api/settings';
-import { createOpportunitiesService } from '../src/services/DealService';
+import { createOpportunitiesService } from '../src/services/OpportunitiesService';
 import { createOpportunitySchema, updateOpportunitySchema } from '../src/contracts/opportunity';
 import { decimalInputToCents, matchesOpportunityPeriod, opportunityQuarter, opportunityStagnation, totalOpportunities, OPPORTUNITY_STAGES } from '../src/domain/opportunity';
 

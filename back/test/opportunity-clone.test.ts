@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Actor } from '../src/db/actor';
 import { cloneOpportunityValues } from '../src/domain/opportunity';
-import { createOpportunitiesService } from '../src/services/DealService';
+import { createOpportunitiesService } from '../src/services/OpportunitiesService';
 
 const ID = '11111111-1111-4111-8111-111111111111';
 const ORG = '22222222-2222-4222-8222-222222222222';

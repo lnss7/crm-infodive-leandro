@@ -4,7 +4,7 @@ import type { Pool } from 'pg';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { createActorDatabase, ActorUnavailableError, type Actor, type ActorIdentity, type ActorTransaction } from '../../src/db/actor';
 import { createAccountsService } from '../../src/services/AccountService';
-import { createOpportunitiesService } from '../../src/services/DealService';
+import { createOpportunitiesService } from '../../src/services/OpportunitiesService';
 import { createTeamService } from '../../src/services/TeamService';
 import { createTeamApi } from '../../src/api/team';
 import { createPortfolioTransfer } from '../../src/services/portfolio-transfer';

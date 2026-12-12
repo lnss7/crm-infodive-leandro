@@ -3,7 +3,7 @@ import type { Pool } from 'pg';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createProposalsApi } from '../../src/api/proposals';
 import { createActorDatabase, type Actor, type ActorTransaction } from '../../src/db/actor';
-import { createOpportunitiesService } from '../../src/services/DealService';
+import { createOpportunitiesService } from '../../src/services/OpportunitiesService';
 import { createAccountsService } from '../../src/services/AccountService';
 import { createProposalService } from '../../src/services/ProposalService';
 import { proposalContent } from '../fixtures/proposal';

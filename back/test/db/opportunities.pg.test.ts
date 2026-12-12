@@ -4,7 +4,7 @@ import type { Pool } from 'pg';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { createActorDatabase, type Actor } from '../../src/db/actor';
 import { createPipelineApi } from '../../src/api/pipeline';
-import { createOpportunitiesService } from '../../src/services/DealService';
+import { createOpportunitiesService } from '../../src/services/OpportunitiesService';
 import { createTeamService } from '../../src/services/TeamService';
 import type { OpportunityItemInput } from '../../src/contracts/opportunity-item';
 import { canAccessPermission } from '../../src/domain/permission-matrix';

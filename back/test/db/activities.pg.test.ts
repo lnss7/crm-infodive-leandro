@@ -7,7 +7,7 @@ import { createActorDatabase, type Actor } from '../../src/db/actor';
 import { canAccessPermission } from '../../src/domain/permission-matrix';
 import { createActivityService } from '../../src/services/ActivityService';
 import { createLeadsService } from '../../src/services/LeadService';
-import { createOpportunitiesService } from '../../src/services/DealService';
+import { createOpportunitiesService } from '../../src/services/OpportunitiesService';
 import { createOrganizationSettingsService } from '../../src/services/SettingsService';
 import { createTeamService } from '../../src/services/TeamService';
 import { pgDsn, useFoundationDatabase } from './pg-harness';

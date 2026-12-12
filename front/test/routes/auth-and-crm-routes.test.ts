@@ -68,7 +68,7 @@ vi.mock('@crm/back/services/ThemeService', () => ({
     getOrganizationTheme: mocks.themeGetOrg,
 }));
 
-vi.mock('@crm/back/services/DealService', () => ({
+vi.mock('@crm/back/services/OpportunitiesService', () => ({
     createOpportunitiesService: () => ({ list: mocks.opportunityList, update: mocks.opportunityUpdate }),
 }));
 

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { Actor, ActorTransaction } from '../src/db/actor';
 import { createPipelineApi } from '../src/api/pipeline';
-import { createOpportunitiesService } from '../src/services/DealService';
+import { createOpportunitiesService } from '../src/services/OpportunitiesService';
 import { canTransitionOpportunity } from '../src/domain/opportunity';
 
 const ID = '11111111-1111-4111-8111-111111111111';

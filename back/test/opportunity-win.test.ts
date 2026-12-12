@@ -3,7 +3,7 @@ import { createPipelineApi } from '../src/api/pipeline';
 import type { Actor, ActorTransaction } from '../src/db/actor';
 import { canTransitionOpportunity } from '../src/domain/opportunity';
 import { buildClosingOrders, missingClosingRequirements } from '../src/domain/opportunity-closing';
-import { createOpportunitiesService } from '../src/services/DealService';
+import { createOpportunitiesService } from '../src/services/OpportunitiesService';
 import fixture from '../../test/fixtures/characterization/closing/deal-closing-cases.json';
 
 const ID = '11111111-1111-4111-8111-111111111111';

@@ -17,7 +17,7 @@ on:
       - 'test/fixtures/characterization/closing/**'
       - 'back/src/services/LeadService.ts'
       - 'back/src/services/SalesService.ts'
-      - 'back/src/services/DealService.ts'
+      - 'back/src/services/OpportunitiesService.ts'
       - 'package.json'
       - 'package-lock.json'
       - '.github/workflows/crm-commercial-transactions.yml'
