@@ -351,6 +351,13 @@
       "when": 1797088896239,
       "tag": "0052_campaign_commission_rule",
       "breakpoints": true
+    },
+    {
+      "idx": 50,
+      "version": "7",
+      "when": 1797089788689,
+      "tag": "0053_sale_cancellation_permissions",
+      "breakpoints": true
     }
   ]
 }

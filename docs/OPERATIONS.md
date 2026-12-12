@@ -58,6 +58,8 @@ O helper `enforceLoginRateLimit` está pronto para a história 4.1, antes do log
 
 > **História 13.6 — Comissão em Campanhas:** `0052_campaign_commission_rule` adiciona regras de comissão às Campanhas da Organização e registra nos pagamentos os bônus individuais já quitados. Campanhas existentes começam sem adicional. Pedidos novos guardam o snapshot de comissão v2 e Pedidos com v1 continuam usando a alíquota gravada. Agentes só aplicam a migration em Postgres local ou descartável do CI.
 
+> **História 13.9 — Cancelar venda:** `0053_sale_cancellation_permissions` libera para `crm_app` o UPDATE nas colunas de cancelamento de `deals` e `sales_orders` e na configuração `organizations.allow_sale_cancellation`. O RLS mantém o escopo por Organização. Gatilhos invoker exigem Admin ativo da própria Organização e a opção ligada para gravar o cancelamento. O serviço valida os pagamentos e grava o cancelamento da venda, dos Pedidos e a auditoria na mesma transação. Agentes só aplicam a migration em Postgres local ou descartável do CI.
+
 O repositório **não bate 1:1** com o histórico do banco de produção. Havia 72 SQLs no repo contra 55 versões registradas. As migrations históricas que faltam **não podem** ser reaplicadas em massa. Nunca rode `supabase db push`, `db reset` nem replay do diretório inteiro contra produção.
 
 Para verificar: `supabase migration list --linked` ou `select version from supabase_migrations.schema_migrations order by 1`.
