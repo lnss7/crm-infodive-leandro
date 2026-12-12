@@ -45,15 +45,11 @@ describe('FR-3 permissions and record scope', () => {
         expect(canAccessPermission({ ...actor, role: 'operacoes' }, 'contacts:edit', own)).toBe(false);
     });
 
-    it('only operations pays commissions, only after the customer paid', () => {
+    it('Admin and Operations pay commissions only when the back says they are payable; Seller never', () => {
         for (const role of ['admin', 'vendedor', 'operacoes'] as const) {
-            for (const orderStatus of ['cliente_pagou', 'distribuidor_pagou']) {
-                expect(canAccessPermission({ ...actor, role }, 'commissions:pay', { ...own, orderStatus })).toBe(role === 'operacoes');
-            }
-            for (const orderStatus of ['entregue', 'comissao_paga']) {
-                expect(canAccessPermission({ ...actor, role }, 'commissions:pay', { ...own, orderStatus })).toBe(false);
-            }
-            expect(canAccessPermission({ ...actor, role }, 'commissions:pay', { ...own, orderStatus: 'faturado' })).toBe(false);
+            expect(canAccessPermission({ ...actor, role }, 'commissions:pay', { ...own, commissionPayable: true })).toBe(role !== 'vendedor');
+            expect(canAccessPermission({ ...actor, role }, 'commissions:pay', { ...own, commissionPayable: false })).toBe(false);
+            expect(canAccessPermission({ ...actor, role }, 'commissions:pay', own)).toBe(false);
         }
     });
 
@@ -84,9 +80,10 @@ describe('FR-3 permissions and record scope', () => {
     });
 
     it('emits only granted capabilities for each session role', () => {
-        const denied: Record<Role, Permission> = { admin: 'commissions:pay', vendedor: 'products:edit', operacoes: 'goals:read' };
+        const denied: Partial<Record<Role, Permission>> = { vendedor: 'products:edit', operacoes: 'goals:read' };
         for (const role of ['admin', 'vendedor', 'operacoes'] as const) {
-            expect(permissionsForRole(role)).not.toContain(denied[role]);
+            const refused = denied[role];
+            if (refused) expect(permissionsForRole(role)).not.toContain(refused);
             expect(permissionsForRole(role)).toContain('orders:read');
         }
     });

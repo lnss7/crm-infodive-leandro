@@ -15,7 +15,7 @@ describe.skipIf(!pgDsn)('commission statement scoped by role (Story 9.4)', () =>
     let app: ReturnType<typeof createActorDatabase>;
     let statement: ReturnType<typeof createCommissionStatementService>;
     let admin: Actor; let operations: Actor; let seller: Actor; let otherSeller: Actor; let outsider: Actor;
-    const ids = { open: '', otherOpen: '', pending: '', otherPending: '', paid: '' };
+    const ids = { open: '', otherOpen: '', pending: '', otherPending: '', eligible: '', paid: '' };
 
     async function seedActor(organization: string, role: Actor['role']) {
         const id = randomUUID();
@@ -46,6 +46,11 @@ describe.skipIf(!pgDsn)('commission statement scoped by role (Story 9.4)', () =>
         return app.withActor(admin, tx => orders.createManual(admin, tx, { deal_id: deal, distributor_id: null,
             billing_entity: 'infodive', items: [{ name: 'Synthetic hardware', sku: null, quantity: 2, unit_price_cents: 1_000_000, unit_cost_cents: 700_000 }] }));
     }
+    /** Two Installments of the Order; the first one is paid when `firstPaid`. */
+    const seedInstallments = (order: { id: string; }, owner: Actor, firstPaid: boolean) => ops.query(
+        `INSERT INTO sales_order_installments (organization_id, sales_order_id, amount, due_date, received_amount, status)
+         VALUES ($1,$2,100,'2026-12-01',$3,$4), ($1,$2,100,'2027-01-01',0,'pending')`,
+        [owner.organizationId, order.id, firstPaid ? 100 : 0, firstPaid ? 'paid' : 'pending']);
     const lines = async (actor: Actor) => (await statement.get(actor)).entries
         .map(entry => `${entry.status} ${entry.id} ${entry.amount_cents}`).sort();
 
@@ -67,8 +72,12 @@ describe.skipIf(!pgDsn)('commission statement scoped by role (Story 9.4)', () =>
         ids.otherOpen = await seedOpenOpportunity(otherSeller);
         ids.pending = (await seedOrder(seller)).id;
         ids.otherPending = (await seedOrder(otherSeller)).id;
+        ids.eligible = (await seedOrder(seller)).id;
+        await seedInstallments({ id: ids.eligible }, seller, true);
+        await seedInstallments({ id: ids.pending }, seller, false);
         const toPay = await seedOrder(seller);
         ids.paid = toPay.id;
+        await seedInstallments(toPay, seller, true);
         await app.withActor(operations, tx => tx.execute(sql`UPDATE sales_orders SET status = 'cliente_pagou' WHERE id = ${toPay.id}`));
         const orders = createOrdersService({ runWithActor: app.withActor });
         await app.withActor(operations, tx => orders.payCommission(operations, tx, toPay.id, { revision: toPay.revision }));
@@ -77,23 +86,23 @@ describe.skipIf(!pgDsn)('commission statement scoped by role (Story 9.4)', () =>
     it('shows the Admin the three kinds of everyone', async () => {
         expect(await lines(admin)).toEqual([
             `paid ${ids.paid} 37920`,
-            `pending ${ids.otherPending} 237000`, `pending ${ids.pending} 37920`,
+            `pending ${ids.otherPending} 237000`, `pending ${ids.pending} 37920`, `eligible ${ids.eligible} 37920`,
             `predicted ${ids.open} 37920`, `predicted ${ids.otherOpen} 237000`,
         ].sort());
     });
 
     it('shows each Seller only their own', async () => {
         expect(await lines(seller)).toEqual(
-            [`paid ${ids.paid} 37920`, `pending ${ids.pending} 37920`, `predicted ${ids.open} 37920`].sort());
+            [`paid ${ids.paid} 37920`, `pending ${ids.pending} 37920`, `eligible ${ids.eligible} 37920`, `predicted ${ids.open} 37920`].sort());
         expect(await lines(otherSeller)).toEqual(
             [`pending ${ids.otherPending} 237000`, `predicted ${ids.otherOpen} 237000`].sort());
     });
 
     it('shows Operations the pending and paid of everyone, and nothing about open Opportunities', async () => {
         const result = await statement.get(operations);
-        expect(result.statuses).toEqual(['pending', 'paid']);
+        expect(result.statuses).toEqual(['pending', 'eligible', 'paid']);
         expect(await lines(operations)).toEqual(
-            [`paid ${ids.paid} 37920`, `pending ${ids.otherPending} 237000`, `pending ${ids.pending} 37920`].sort());
+            [`paid ${ids.paid} 37920`, `pending ${ids.otherPending} 237000`, `pending ${ids.pending} 37920`, `eligible ${ids.eligible} 37920`].sort());
         expect(JSON.stringify(result)).not.toContain(ids.open);
         expect(JSON.stringify(result)).not.toContain('Synthetic open');
     });

@@ -2,8 +2,8 @@ import { z } from 'zod';
 
 export const getCommissionStatementArgsSchema = z.tuple([]);
 
-/** Predicted: open Opportunity. Pending: Order not paid yet. Paid: the frozen amount. */
-export type CommissionStatementStatus = 'predicted' | 'pending' | 'paid';
+/** Predicted: open Opportunity. Pending: no Installment paid yet. Eligible: first Installment paid, to be paid to the Seller. Paid: the frozen amount. */
+export type CommissionStatementStatus = 'predicted' | 'pending' | 'eligible' | 'paid';
 
 export interface CommissionStatementEntry {
     /** Opportunity id when predicted, Order id otherwise. */

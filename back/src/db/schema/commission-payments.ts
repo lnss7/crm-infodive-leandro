@@ -31,11 +31,17 @@ export const commissionPayments = pgTable('commission_payments', {
         pgPolicy('commission_payments_read', { for: 'select', to: app,
             using: sql`${tenant} AND (${actorHasRole("'admin', 'operacoes'")}
                 OR (${actorHasRole("'vendedor'")} AND ${table.seller_id} = ${user}))` }),
+        // Story 13.7: Admin or Operations; the first Installment is paid; Distributor-billed Orders wait for the Distributor.
         pgPolicy('commission_payments_operations_insert', { for: 'insert', to: app,
-            withCheck: sql`${tenant} AND ${table.paid_by} = ${user} AND ${actorHasRole("'operacoes'")}
+            withCheck: sql`${tenant} AND ${table.paid_by} = ${user} AND ${actorHasRole("'admin', 'operacoes'")}
                 AND EXISTS (SELECT 1 FROM public.sales_orders paid_order
                     JOIN public.deals deal ON deal.id = paid_order.deal_id
                     WHERE paid_order.id = ${table.sales_order_id} AND paid_order.organization_id = ${org}
-                        AND paid_order.status IN ('cliente_pagou', 'distribuidor_pagou') AND deal.owner_id = ${table.seller_id})` }),
+                        AND deal.owner_id = ${table.seller_id} AND paid_order.cancelled_at IS NULL
+                        AND ((paid_order.billing_entity = 'distributor' AND paid_order.status = 'distribuidor_pagou')
+                            OR (paid_order.billing_entity = 'infodive' AND paid_order.status IN ('cliente_pagou', 'distribuidor_pagou')))
+                        AND (SELECT first_installment.status FROM public.sales_order_installments first_installment
+                            WHERE first_installment.sales_order_id = paid_order.id AND first_installment.organization_id = ${org}
+                            ORDER BY first_installment.due_date, first_installment.id LIMIT 1) = 'paid')` }),
     ];
 }).enableRLS();

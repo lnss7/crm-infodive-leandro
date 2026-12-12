@@ -14,6 +14,7 @@ import { formatCurrency, formatDate } from '@/utils/format';
 const STATUS: Record<CommissionStatementStatus, { label: string; total: string; badge: string }> = {
     predicted: { label: 'Prevista', total: 'Total previsto', badge: 'bg-info-subtle text-muted-foreground border-border' },
     pending: { label: 'Pendente', total: 'Total pendente', badge: 'bg-warning-subtle text-warning-readable border-warning/20' },
+    eligible: { label: 'Elegível', total: 'Total elegível', badge: 'bg-primary/10 text-primary border-primary/20' },
     paid: { label: 'Paga', total: 'Total pago', badge: 'bg-success-subtle text-success-readable border-success/20' },
 };
 

@@ -41,7 +41,7 @@ describe('session permission list from current trusted profile', () => {
     });
 
     it.each([
-        ['admin', 'audit:view', 'commissions:pay'],
+        ['admin', 'commissions:pay', 'files:nonexistent'],
         ['vendedor', 'deals:edit', 'products:edit'],
         ['operacoes', 'orders:edit', 'deals:edit'],
     ] as const)('issues %s capabilities with no cache', async (role, allowed, denied) => {

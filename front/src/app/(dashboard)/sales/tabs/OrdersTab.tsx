@@ -277,7 +277,7 @@ export function OrdersTab({
                                                             icon: FileCheck,
                                                             onAction: () => setUploadOrderId(order.id),
                                                         },
-                                                        canPayCommission && (order.status === 'cliente_pagou' || order.status === 'distribuidor_pagou') && order.commission_cents !== null && {
+                                                        canPayCommission && order.commission_payable && order.commission_cents !== null && {
                                                             label: 'Marcar comissão como paga',
                                                             icon: Coins,
                                                             onAction: () => setPayingOrderId(order.id),

@@ -9,7 +9,7 @@ import { createCommissionRulesService } from '../../src/services/CommissionRules
 import { createOrdersService } from '../../src/services/OrderService';
 import { pgDsn, useFoundationDatabase } from './pg-harness';
 
-describe.skipIf(!pgDsn)('commission payment: frozen, once, by Operations only (Story 9.3)', () => {
+describe.skipIf(!pgDsn)('commission payment: frozen, once, by Admin or Operations once eligible (Stories 9.3, 13.7)', () => {
     const database = useFoundationDatabase();
     let ops: Pool;
     let fixtures: Pool;
@@ -31,14 +31,20 @@ describe.skipIf(!pgDsn)('commission payment: frozen, once, by Operations only (S
         return id;
     }
     /** An Order of the seller worth R$ 379,20 of commission at the 8% rule. */
-    async function seedOrder(status: OrderStatus = 'cliente_pagou') {
+    async function seedOrder(status: OrderStatus = 'cliente_pagou', options: { billing?: 'infodive' | 'distributor'; firstPaid?: boolean } = {}) {
+        const { billing = 'infodive', firstPaid = true } = options;
         const deal = randomUUID();
         // Operations only reads won Opportunities, which is where Orders come from.
         await ops.query(`INSERT INTO deals (id, organization_id, owner_id, title, company, stage, won_at)
             VALUES ($1,$2,$3,'Synthetic project','Synthetic company','won',now())`, [deal, seller.organizationId, seller.userId]);
-        const order = await app.withActor(admin, tx => service.createManual(admin, tx, { deal_id: deal, distributor_id: null,
-            billing_entity: 'infodive', items: [{ name: 'Synthetic hardware', sku: null, quantity: 2, unit_price_cents: 1_000_000, unit_cost_cents: 700_000 }] }));
-        if (status === 'pedido_gerado') return order;
+        const distributor = billing === 'distributor' ? randomUUID() : null;
+        if (distributor) await ops.query(`INSERT INTO accounts (id, organization_id, name, relationship_type) VALUES ($1,$2,'Synthetic distributor','Distribuidor')`, [distributor, seller.organizationId]);
+        const order = await app.withActor(admin, tx => service.createManual(admin, tx, { deal_id: deal, distributor_id: distributor,
+            billing_entity: billing, items: [{ name: 'Synthetic hardware', sku: null, quantity: 2, unit_price_cents: 1_000_000, unit_cost_cents: 700_000 }] }));
+        await ops.query(`INSERT INTO sales_order_installments (organization_id, sales_order_id, amount, due_date, received_amount, status)
+            VALUES ($1,$2,10000,'2026-12-01',$3,$4), ($1,$2,10000,'2027-01-01',0,'pending')`,
+            [seller.organizationId, order.id, firstPaid ? 10000 : 0, firstPaid ? 'paid' : 'pending']);
+        if (status === 'pedido_gerado') return service.get(admin, order.id);
         await app.withActor(operations, tx => tx.execute(sql`UPDATE sales_orders SET status = ${status} WHERE id = ${order.id}`));
         return service.get(admin, order.id);
     }
@@ -116,15 +122,76 @@ describe.skipIf(!pgDsn)('commission payment: frozen, once, by Operations only (S
         expect(await records(order.id)).toEqual([]);
     });
 
-    it('forbids the Admin and the Seller, in the API and in the database', async () => {
+    it('lets the Admin pay too, while the Seller and other organizations are refused in the API and the database', async () => {
         const order = await seedOrder();
-        for (const actor of [admin, seller]) {
-            expect(await pay(actor, order)).toMatchObject({ status: 403, body: { error: { code: 'CRM_FORBIDDEN' } } });
-            await expect(app.withActor(actor, tx => tx.execute(sql`INSERT INTO commission_payments (sales_order_id, seller_id, amount)
-                VALUES (${order.id}, ${seller.userId}, 1)`))).rejects.toMatchObject({ cause: { code: '42501' } });
-        }
-        expect(await pay(outsider, order)).toMatchObject({ status: 404 });
+        expect(await pay(admin, order)).toMatchObject({ status: 200, body: { data: { status: 'comissao_paga' } } });
+        const refused = await seedOrder();
+        expect(await pay(seller, refused)).toMatchObject({ status: 403, body: { error: { code: 'CRM_FORBIDDEN' } } });
+        await expect(app.withActor(seller, tx => tx.execute(sql`INSERT INTO commission_payments (sales_order_id, seller_id, amount)
+            VALUES (${refused.id}, ${seller.userId}, 1)`))).rejects.toMatchObject({ cause: { code: '42501' } });
+        expect(await pay(outsider, refused)).toMatchObject({ status: 404 });
+        expect(await records(refused.id)).toEqual([]);
+    });
+
+    it('refuses an Order whose first Installment is not paid, in the API and in the database', async () => {
+        const order = await seedOrder('cliente_pagou', { firstPaid: false });
+        expect(await pay(operations, order)).toMatchObject({ status: 409, body: { error: { code: 'CRM_INVALID_STATE' } } });
+        await expect(app.withActor(operations, tx => tx.execute(sql`INSERT INTO commission_payments (sales_order_id, seller_id, amount)
+            VALUES (${order.id}, ${seller.userId}, 1)`))).rejects.toMatchObject({ cause: { code: '42501' } });
         expect(await records(order.id)).toEqual([]);
+    });
+
+    it('takes the first Installment by due date, whatever order they were created in', async () => {
+        const order = await seedOrder('cliente_pagou', { firstPaid: false });
+        // The later-due Installment is paid and was created first; the earlier-due one is still open.
+        await ops.query('DELETE FROM sales_order_installments WHERE sales_order_id = $1', [order.id]);
+        await ops.query(`INSERT INTO sales_order_installments (organization_id, sales_order_id, amount, due_date, received_amount, status)
+            VALUES ($1,$2,100,'2027-02-01',100,'paid'), ($1,$2,100,'2026-12-01',0,'pending')`, [seller.organizationId, order.id]);
+        const unsorted = await service.get(admin, order.id);
+        expect(unsorted.installments.map(item => item.due_date)).toEqual(['2026-12-01', '2027-02-01']);
+        expect(unsorted).toMatchObject({ commission_eligible: false, commission_payable: false });
+        expect(await pay(operations, unsorted)).toMatchObject({ status: 409, body: { error: { code: 'CRM_INVALID_STATE' } } });
+        await ops.query("UPDATE sales_order_installments SET received_amount = 100, status = 'paid' WHERE sales_order_id = $1 AND due_date = '2026-12-01'", [order.id]);
+        expect(await pay(operations, await service.get(admin, order.id))).toMatchObject({ status: 200 });
+    });
+
+    it('refuses a cancelled Order, in the API and in the database', async () => {
+        const order = await seedOrder();
+        await ops.query('UPDATE sales_orders SET cancelled_at = now() WHERE id = $1', [order.id]);
+        expect(await pay(operations, order)).toMatchObject({ status: 409, body: { error: { code: 'CRM_INVALID_STATE' } } });
+        await expect(app.withActor(operations, tx => tx.execute(sql`INSERT INTO commission_payments (sales_order_id, seller_id, amount)
+            VALUES (${order.id}, ${seller.userId}, 1)`))).rejects.toMatchObject({ cause: { code: '42501' } });
+        expect(await records(order.id)).toEqual([]);
+    });
+
+    it('pays in full while other Installments stay open', async () => {
+        const order = await seedOrder();
+        expect((await service.get(admin, order.id)).installments.map(item => item.status)).toEqual(['paid', 'pending']);
+        expect(await pay(operations, order)).toMatchObject({ status: 200, body: { data: { commission_cents: 37_920 } } });
+    });
+
+    it('makes a Distributor-billed Order wait for the Distributor to pay Infodive', async () => {
+        const waiting = await seedOrder('cliente_pagou', { billing: 'distributor' });
+        expect(await pay(admin, waiting)).toMatchObject({ status: 409, body: { error: { code: 'CRM_INVALID_STATE' } } });
+        await expect(app.withActor(admin, tx => tx.execute(sql`INSERT INTO commission_payments (sales_order_id, seller_id, amount)
+            VALUES (${waiting.id}, ${seller.userId}, 1)`))).rejects.toMatchObject({ cause: { code: '42501' } });
+        const ready = await seedOrder('distribuidor_pagou', { billing: 'distributor' });
+        expect(await pay(admin, ready)).toMatchObject({ status: 200 });
+    });
+
+    it('lets Infodive-billed Orders be paid once the customer paid', async () => {
+        const order = await seedOrder('cliente_pagou', { billing: 'infodive' });
+        expect((await service.get(operations, order.id)).commission_payable).toBe(true);
+        expect(await pay(operations, order)).toMatchObject({ status: 200 });
+    });
+
+    it('never changes a commission that was already paid or its frozen amount', async () => {
+        const order = await seedOrder();
+        await pay(operations, order);
+        await ops.query('UPDATE sales_order_installments SET status = $2, received_amount = 0 WHERE sales_order_id = $1', [order.id, 'pending']).catch(() => undefined);
+        const paid = await service.get(admin, order.id);
+        expect(paid).toMatchObject({ status: 'comissao_paga', commission_payable: false, commission_cents: 37_920 });
+        expect(await records(order.id)).toEqual([{ seller_id: seller.userId, amount: '379.20', currency: 'BRL', paid_by: operations.userId }]);
     });
 
     it('keeps the paid amount when the rule changes, while unpaid Orders follow it', async () => {

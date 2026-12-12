@@ -95,6 +95,10 @@ export interface OrderRecord {
     seller_name: string | null;
     /** Calculated by the back with the rules of the Opportunity owner. Null without an Opportunity. */
     commission_cents: number | null;
+    /** The first Installment is paid (Story 13.7). */
+    commission_eligible: boolean;
+    /** Eligible and past the customer or Distributor payment the billing entity requires. */
+    commission_payable: boolean;
     items: OrderItemRecord[];
     installments: OrderInstallmentRecord[];
     alerts: SalesAlert[];

@@ -23,8 +23,8 @@ const service = createCommissionStatementService({
     runWithActor: <T,>(_actor: Actor, work: (tx: ActorTransaction) => Promise<T>) => work({} as ActorTransaction),
 });
 const created = new Date('2026-12-01T12:00:00Z');
-const order = (id: string, owner: string | null, status = 'entregue') => ({
-    id, owner_id: owner, status, is_new_client: false, deal_title: `Pedido ${id}`, customer_name: 'Conta sintética',
+const order = (id: string, owner: string | null, status = 'entregue', installments: { status: string }[] = []) => ({
+    id, owner_id: owner, status, installments, is_new_client: false, deal_title: `Pedido ${id}`, customer_name: 'Conta sintética',
     seller_name: 'Vendedor sintético', total: '20000.00', created_at: created,
 });
 const deal = (id: string, owner: string, stage = 'proposal') => ({
@@ -39,7 +39,7 @@ const itemsFor = async (_tx: unknown, ids: string[]) => ids.map((recordId) => ({
 beforeEach(() => {
     vi.resetAllMocks();
     repo.listOpportunities.mockResolvedValue([deal('d-mine', me), deal('d-other', other), deal('d-won', me, 'won'), deal('d-lost', me, 'lost')]);
-    repo.listOrders.mockResolvedValue([order('o-mine', me), order('o-other', other), order('o-paid', me, 'comissao_paga'), order('o-loose', null)]);
+    repo.listOrders.mockResolvedValue([order('o-mine', me), order('o-other', other, 'entregue', [{ status: 'paid' }, { status: 'pending' }]), order('o-paid', me, 'comissao_paga'), order('o-loose', null)]);
     repo.listStatementPayments.mockResolvedValue([{ orderId: 'o-paid', sellerId: me, sellerName: 'Vendedor sintético',
         title: 'Pedido o-paid', customerName: 'Conta sintética', orderTotalCents: 2_000_000, amountCents: 12_345, paidAt: created }]);
     repo.listOrderCommissionItems.mockImplementation(itemsFor);
@@ -54,10 +54,10 @@ const summary = (entries: { id: string; status: string; amount_cents: number }[]
 describe('commission statement (Story 9.4)', () => {
     it('gives the Admin the predicted, pending and paid commissions of everyone', async () => {
         const statement = await service.get(actor('admin'));
-        expect(statement.statuses).toEqual(['predicted', 'pending', 'paid']);
+        expect(statement.statuses).toEqual(['predicted', 'pending', 'eligible', 'paid']);
         expect(summary(statement.entries)).toEqual([
             ['d-mine', 'predicted', 37_920], ['d-other', 'predicted', 37_920],
-            ['o-mine', 'pending', 37_920], ['o-other', 'pending', 37_920],
+            ['o-mine', 'pending', 37_920], ['o-other', 'eligible', 37_920],
             ['o-paid', 'paid', 12_345],
         ]);
     });
@@ -74,8 +74,8 @@ describe('commission statement (Story 9.4)', () => {
 
     it('gives Operations pending and paid only, without ever reading open Opportunities', async () => {
         const statement = await service.get(actor('operacoes'));
-        expect(statement.statuses).toEqual(['pending', 'paid']);
-        expect(statement.entries.map((entry) => entry.status)).toEqual(['pending', 'pending', 'paid']);
+        expect(statement.statuses).toEqual(['pending', 'eligible', 'paid']);
+        expect(statement.entries.map((entry) => entry.status)).toEqual(['pending', 'eligible', 'paid']);
         expect(repo.listOpportunities).not.toHaveBeenCalled();
         expect(repo.listOpportunityCommissionItems).not.toHaveBeenCalled();
     });

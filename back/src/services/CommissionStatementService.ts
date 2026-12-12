@@ -1,6 +1,7 @@
 import { CrmApiError } from '../contracts/api-rpc';
 import type { CommissionStatement, CommissionStatementEntry } from '../contracts/commission-statement';
 import { ActorUnavailableError, withActor, type Actor, type ActorTransaction } from '../db/actor';
+import { isCommissionEligible } from '../domain/commission-eligibility';
 import { OPEN_OPPORTUNITY_STAGES } from '../domain/opportunity';
 import { permissionScope } from '../domain/permission-matrix';
 import { listStatementPayments } from '../repositories/commission-payments-repository';
@@ -34,7 +35,7 @@ async function pendingEntries(tx: ActorTransaction, ownerId?: string): Promise<C
     return unpaid.flatMap((order) => {
         const amount = commissions.get(order.id);
         return amount === undefined ? [] : [{
-            id: order.id, status: 'pending' as const, seller_name: order.seller_name, title: order.deal_title,
+            id: order.id, status: isCommissionEligible(order.installments) ? 'eligible' as const : 'pending' as const, seller_name: order.seller_name, title: order.deal_title,
             customer_name: order.customer_name, date: new Date(order.created_at).toISOString(),
             order_total_cents: numericToCents(order.total), amount_cents: amount,
         }];
@@ -59,7 +60,7 @@ export function createCommissionStatementService(deps: { runWithActor?: typeof w
             const seesOpen = permissionScope(actor.role, 'deals:read') !== 'won';
             try {
                 return await (deps.runWithActor ?? withActor)(actor, async (tx) => ({
-                    statuses: seesOpen ? ['predicted', 'pending', 'paid'] : ['pending', 'paid'],
+                    statuses: seesOpen ? ['predicted', 'pending', 'eligible', 'paid'] : ['pending', 'eligible', 'paid'],
                     entries: [
                         ...(seesOpen ? await predictedEntries(tx, ownerId) : []),
                         ...await pendingEntries(tx, ownerId),

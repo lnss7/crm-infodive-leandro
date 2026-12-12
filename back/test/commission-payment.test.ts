@@ -26,13 +26,18 @@ const runWithActor = <T,>(_actor: Actor, work: (tx: ActorTransaction) => Promise
 const now = new Date('2026-12-11T12:00:00Z');
 const service = createOrdersService({ runWithActor, now: () => now });
 
+const installment = (status: 'paid' | 'pending', due: string) => ({ id: `inst-${due}`, due_date: due, amount_cents: 10_000,
+    received_cents: status === 'paid' ? 10_000 : 0, balance_cents: status === 'paid' ? 0 : 10_000, status });
+const paidInstallment = installment('paid', '2026-12-01');
+const openInstallment = installment('pending', '2027-01-01');
+
 function stored(change: Partial<StoredOrder> = {}): StoredOrder {
     return {
         id: orderId, organization_id: organizationId, deal_id: 'cccccccc-cccc-4ccc-8ccc-cccccccccccc', distributor_id: null,
         status: 'cliente_pagou', billing_entity: 'infodive', total: '20000.00', is_manual: false, revision: 3,
         billed_at: null, delivered_at: null, cancelled_at: null, created_by: ownerId, created_at: now, updated_at: now, invoice_file_id: null,
         invoice_number: null, commission_snapshot: null, owner_id: ownerId, is_new_client: false, deal_title: 'Pedido sintético',
-        customer_name: 'Conta sintética', seller_name: 'Vendedor sintético', items: [], installments: [], ...change,
+        customer_name: 'Conta sintética', seller_name: 'Vendedor sintético', items: [], installments: [paidInstallment, openInstallment], ...change,
     };
 }
 const pay = (role: Actor['role'] = 'operacoes', revision = 3) => service.payCommission(actor(role), tx, orderId, { revision });
@@ -78,8 +83,13 @@ describe('mark a commission as paid (Story 9.3)', () => {
         expect(orders.updateOrderStatus).toHaveBeenCalledWith(tx, stored({ status: 'distribuidor_pagou' }), 'comissao_paga', now);
     });
 
-    it.each(['admin', 'vendedor'] as const)('refuses %s with CRM_FORBIDDEN before reading the Order', async (role) => {
-        await expect(pay(role)).rejects.toMatchObject({ code: 'CRM_FORBIDDEN' });
+    it('lets the Admin pay as well', async () => {
+        await pay('admin');
+        expect(payments.insertCommissionPayment).toHaveBeenCalledOnce();
+    });
+
+    it('refuses the Seller with CRM_FORBIDDEN before reading the Order', async () => {
+        await expect(pay('vendedor')).rejects.toMatchObject({ code: 'CRM_FORBIDDEN' });
         expect(orders.lockOrder).not.toHaveBeenCalled();
         expect(payments.insertCommissionPayment).not.toHaveBeenCalled();
     });
@@ -91,6 +101,32 @@ describe('mark a commission as paid (Story 9.3)', () => {
             expect(payments.insertCommissionPayment).not.toHaveBeenCalled();
             expect(orders.updateOrderStatus).not.toHaveBeenCalled();
         });
+
+    it('refuses until the first Installment is paid, even with the customer paid', async () => {
+        orders.listOrders.mockResolvedValue([stored({ installments: [openInstallment, paidInstallment] })]);
+        await expect(pay()).rejects.toMatchObject({ code: 'CRM_INVALID_STATE', status: 409 });
+        expect(payments.insertCommissionPayment).not.toHaveBeenCalled();
+    });
+
+    it('waits for the Distributor when the Distributor bills, and not when Infodive does', async () => {
+        const billed = stored({ billing_entity: 'distributor', status: 'cliente_pagou' });
+        orders.lockOrder.mockResolvedValue(billed);
+        orders.listOrders.mockResolvedValue([billed]);
+        await expect(pay()).rejects.toMatchObject({ code: 'CRM_INVALID_STATE', status: 409 });
+        const transferred = stored({ billing_entity: 'distributor', status: 'distribuidor_pagou' });
+        orders.lockOrder.mockResolvedValue(transferred);
+        orders.listOrders.mockResolvedValue([transferred]);
+        await pay();
+        expect(payments.insertCommissionPayment).toHaveBeenCalledOnce();
+    });
+
+    it('refuses a cancelled Order (13.9), even with a paid Installment', async () => {
+        const cancelled = stored({ cancelled_at: now });
+        orders.lockOrder.mockResolvedValue(cancelled);
+        orders.listOrders.mockResolvedValue([cancelled]);
+        await expect(pay()).rejects.toMatchObject({ code: 'CRM_INVALID_STATE', status: 409 });
+        expect(payments.insertCommissionPayment).not.toHaveBeenCalled();
+    });
 
     it('answers CRM_CONFLICT to a stale revision', async () => {
         await expect(pay('operacoes', 2)).rejects.toMatchObject({ code: 'CRM_CONFLICT' });

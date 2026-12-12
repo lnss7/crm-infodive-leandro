@@ -14,7 +14,8 @@ const order = (change: Partial<OrderRecord> = {}): OrderRecord => ({
     billing_entity: 'infodive', total_cents: 2_000_000, currency: 'BRL', is_manual: false, revision: 4, billed_at: null,
     delivered_at: null, created_at: '2026-12-01T12:00:00Z', updated_at: '2026-12-01T12:00:00Z', invoice_number: '45001',
     deal: { title: 'Pedido sintético', customer: { name: 'Conta sintética' } }, seller_name: 'Vendedor sintético',
-    items: [], alerts: [], installments: [], commission_cents: 37_920, ...change,
+    items: [], alerts: [], installments: [], commission_cents: 37_920,
+    commission_eligible: true, commission_payable: true, ...change,
 });
 const onReload = vi.fn(async () => {});
 
@@ -69,8 +70,10 @@ describe('marking a commission as paid (Story 9.3)', () => {
 
     it.each<[string, Partial<OrderRecord>, boolean]>([
         ['to who cannot pay', {}, false],
-        ['before the customer paid', { status: 'entregue' }, true],
-        ['once it was paid', { status: 'comissao_paga' }, true],
+        ['before the customer paid', { status: 'entregue', commission_payable: false }, true],
+        ['before the first Installment is paid', { commission_eligible: false, commission_payable: false }, true],
+        ['while the Distributor has not paid Infodive', { billing_entity: 'distributor', commission_payable: false }, true],
+        ['once it was paid', { status: 'comissao_paga', commission_payable: false }, true],
         ['for an Order without commission', { commission_cents: null }, true],
     ])('offers nothing %s', async (_case, change, canPayCommission) => {
         await openActions([order(change)], canPayCommission);

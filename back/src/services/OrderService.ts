@@ -5,7 +5,8 @@ import type { SalesAlert } from '../contracts/sales-alerts';
 import { ActorUnavailableError, withActor, type Actor, type ActorTransaction } from '../db/actor';
 import type { SalesOrderRow } from '../db/schema';
 import { installmentStatus } from '../domain/installment';
-import { canCreateManualOrder, canTransitionOrder, isDraftOrder, nextOrderStatuses, orderStepRefusal, provesCustomerPaid, totalOrderItems } from '../domain/order';
+import { canCreateManualOrder, canTransitionOrder, isDraftOrder, nextOrderStatuses, orderStepRefusal, totalOrderItems } from '../domain/order';
+import { isCommissionEligible, isCommissionPayable } from '../domain/commission-eligibility';
 import { permissionScope } from '../domain/permission-matrix';
 import { calculateSalesAlerts } from '../domain/sales-alerts';
 import { hasDatabaseErrorCode } from '../lib/database-error';
@@ -59,6 +60,8 @@ export function createOrdersService(deps: { runWithActor?: typeof withActor; now
         return {
             id: row.id, deal_id: row.deal_id, distributor_id: row.distributor_id, status: row.status,
             next_statuses: nextOrderStatuses(row.status), billing_entity: row.billing_entity,
+            commission_eligible: isCommissionEligible(row.installments),
+            commission_payable: isCommissionPayable(row, row.installments),
             total_cents: numericToCents(row.total), currency: 'BRL', is_manual: row.is_manual, revision: row.revision,
             invoice_number: row.invoice_number ?? null,
             billed_at: row.billed_at ? new Date(row.billed_at).toISOString() : null,
@@ -164,13 +167,20 @@ export function createOrdersService(deps: { runWithActor?: typeof withActor; now
             if (!permissionScope(actor.role, 'commissions:pay')) throw new CrmApiError('CRM_FORBIDDEN');
             const order = await orderRepository.lockOrder(tx, id);
             if (!order) throw new CrmApiError('CRM_NOT_FOUND', 'Pedido não encontrado.');
-            if (!provesCustomerPaid(order.status)) {
-                throw new CrmApiError('CRM_INVALID_STATE',
-                    `A comissão só é paga depois que o cliente paga o Pedido. Situação atual: "${ORDER_STATUS_LABELS[order.status]}".`);
-            }
-            requireActorPermission(actor, 'commissions:pay', { organizationId: actor.organizationId, orderStatus: order.status });
-            if (order.revision !== revision) throw new CrmApiError('CRM_CONFLICT');
             const [row] = await orderRepository.listOrders(tx, { id });
+            if (!row) throw new CrmApiError('CRM_NOT_FOUND', 'Pedido não encontrado.');
+            if (order.cancelled_at) throw new CrmApiError('CRM_INVALID_STATE', 'A venda deste Pedido foi cancelada; não há comissão a pagar.');
+            if (order.status === 'comissao_paga') throw new CrmApiError('CRM_INVALID_STATE', 'A comissão deste Pedido já foi paga.');
+            if (!isCommissionEligible(row.installments)) {
+                throw new CrmApiError('CRM_INVALID_STATE', 'A comissão fica elegível quando a primeira Parcela do Pedido é paga pelo cliente.');
+            }
+            if (!isCommissionPayable(order, row.installments)) {
+                throw new CrmApiError('CRM_INVALID_STATE', order.billing_entity === 'distributor'
+                    ? `A comissão só é paga depois que o Distribuidor paga a Infodive. Situação atual: "${ORDER_STATUS_LABELS[order.status]}".`
+                    : `A comissão só é paga depois que o cliente paga o Pedido. Situação atual: "${ORDER_STATUS_LABELS[order.status]}".`);
+            }
+            requireActorPermission(actor, 'commissions:pay', { organizationId: actor.organizationId, commissionPayable: true });
+            if (order.revision !== revision) throw new CrmApiError('CRM_CONFLICT');
             const amountCents = row && (await calculateCommissions(tx, [row])).get(id);
             if (!row?.owner_id || amountCents === undefined) {
                 throw new CrmApiError('CRM_INVALID_STATE', 'Este Pedido não tem comissão: falta a Oportunidade ou os Itens.');

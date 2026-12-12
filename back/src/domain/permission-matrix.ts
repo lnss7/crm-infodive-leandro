@@ -1,11 +1,10 @@
 import type { Permission, Role } from '../contracts/auth';
 import type { PermissionScope } from '../contracts/permission-matrix';
-import { provesCustomerPaid } from './order';
 
 type Grants = Readonly<Partial<Record<Permission, PermissionScope>>>;
 
 /** FR-3, approved 09/12/2026. Scoped grants require trusted record metadata.
- * Operations sees items/proposals only from won opportunities. Admin cannot pay commissions. */
+ * Operations sees items/proposals only from won opportunities. Admin and Operations pay commissions, once payable (13.7). */
 export const PERMISSION_MATRIX: Readonly<Record<Role, Grants>> = {
     admin: {
         'activities:monitor': 'all',
@@ -20,7 +19,7 @@ export const PERMISSION_MATRIX: Readonly<Record<Role, Grants>> = {
         'invoices:read': 'all', 'invoices:create': 'all', 'invoices:edit': 'all', 'invoices:delete': 'unlinked',
         'installments:read': 'all', 'installments:create': 'all', 'installments:edit': 'all', 'installments:delete': 'unlinked',
         'delivery:read': 'all', 'delivery:create': 'all', 'delivery:edit': 'all', 'delivery:delete': 'unlinked',
-        'commissions:read': 'all', 'files:delete': 'all',
+        'commissions:read': 'all', 'commissions:pay': 'commission_payable', 'files:delete': 'all',
         'goals:read': 'all', 'goals:create': 'all', 'goals:edit': 'all', 'goals:delete': 'unlinked', 'goals:manage': 'all',
         'campaigns:read': 'all', 'campaigns:create': 'all', 'campaigns:edit': 'all', 'campaigns:delete': 'unlinked',
         'planning:read': 'all', 'planning:create': 'all', 'planning:edit': 'all', 'planning:delete': 'unlinked',
@@ -51,7 +50,7 @@ export const PERMISSION_MATRIX: Readonly<Record<Role, Grants>> = {
         'invoices:read': 'all', 'invoices:create': 'all', 'invoices:edit': 'all',
         'installments:read': 'all', 'installments:create': 'all', 'installments:edit': 'all',
         'delivery:read': 'all', 'delivery:create': 'all', 'delivery:edit': 'all',
-        'commissions:read': 'all', 'commissions:pay': 'customer_paid',
+        'commissions:read': 'all', 'commissions:pay': 'commission_payable',
         'products:read': 'all', 'costs:read': 'all', 'dashboard:read': 'orders', 'reports:export': 'orders', 'mail:read': 'own',
     },
 };
@@ -69,7 +68,8 @@ export interface PermissionTarget {
     readonly opportunityStatus?: string;
     readonly area?: 'orders' | 'installments' | 'commercial';
     readonly hasLinks?: boolean;
-    readonly orderStatus?: string;
+    /** Decided by the back from the Order and its Installments (Story 13.7). */
+    readonly commissionPayable?: boolean;
 }
 
 export function isKnownRole(role: unknown): role is Role {
@@ -97,7 +97,7 @@ export function canAccessPermission(actor: PermissionActor, permission: Permissi
         case 'won': return target.opportunityStatus === 'won';
         case 'orders': return target.area === 'orders' || target.area === 'installments';
         case 'unlinked': return target.hasLinks === false;
-        case 'customer_paid': return provesCustomerPaid(target.orderStatus);
+        case 'commission_payable': return target.commissionPayable === true;
         default: return false;
     }
 }

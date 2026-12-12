@@ -330,6 +330,13 @@
       "when": 1797080511682,
       "tag": "0049_account_seller_ownership",
       "breakpoints": true
+    },
+    {
+      "idx": 47,
+      "version": "7",
+      "when": 1797085475222,
+      "tag": "0050_commission_eligibility",
+      "breakpoints": true
     }
   ]
 }
