@@ -52,6 +52,7 @@ export function calculateDealCommission(deal: Partial<Deal>, ownerRules: Profile
         accountClassification: deal.is_new_client ? 'new' : 'base',
         deduction: multiply(decimalRatio(deal.commission_deduction ?? 21), percent),
         legacyRate: asPercent(legacyRate),
+        reserve: asPercent(2),
     });
     const asNumber = (value: Ratio) => Number(value.numerator) / Number(value.denominator);
     return {

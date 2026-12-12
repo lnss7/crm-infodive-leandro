@@ -9,7 +9,8 @@ import { findCatalogProductsBySku } from '../repositories/catalog-repository';
 import * as itemRepository from '../repositories/opportunity-items-repository';
 import { buildClosingOrders, missingClosingRequirements } from '../domain/opportunity-closing';
 import { buildCommissionSnapshot } from '../domain/commission';
-import { listCampaigns } from '../repositories/campaigns-repository';
+import { campaignCoversDay, snapshotCampaignRules } from '../domain/campaigns';
+import { listCampaigns, lockCampaignSeller } from '../repositories/campaigns-repository';
 import { listCommissionRules } from '../repositories/commission-rules-repository';
 import { cancelDealOrders, insertClosingOrder, listDealPaymentEvidence } from '../repositories/sales-orders-repository';
 import { findOrganization } from '../repositories/organizations-repository';
@@ -91,7 +92,7 @@ export function createOpportunitiesService(deps: { runWithActor?: typeof withAct
                 const deals = visible.filter((row) => matchesOpportunityPeriod(row, parsed.data.quarters)
                     && `${row.title} ${row.company}`.toLocaleLowerCase('pt-BR').includes(search));
                 const inStage = (stage: OpportunityStage) => totalOpportunities(deals.filter((row) => row.stage === stage));
-                const commissions = await calculateOpportunityCommissions(tx, deals.filter((row) => row.stage !== 'lost')
+                const commissions = await calculateOpportunityCommissions(tx, deals.filter((row) => row.stage !== 'lost' && !row.cancelled_at)
                     .map((row) => ({ id: row.id, ownerId: row.owner_id, isNewAccount: row.is_new_client })));
                 const commission = { by_opportunity: Object.fromEntries(commissions), ...totalPredictedCommission(deals.map((row) => ({
                     stage: row.stage, probability: row.probability, commissionCents: commissions.get(row.id) ?? 0,
@@ -295,14 +296,28 @@ export function createOpportunitiesService(deps: { runWithActor?: typeof withAct
             if (missing.length) throw new CrmApiError('CRM_VALIDATION', 'Para ganhar a Oportunidade falta: ' + missing.join('; ') + '.');
             const closingOrders = buildClosingOrders(items, billingType);
 
+            const campaigns = await listCampaigns(tx, { activeOnly: true });
+            const hasBonus = campaigns.some((campaign) => campaign.rule_type === 'goal_bonus');
+            if (hasBonus) await lockCampaignSeller(tx, previous.owner_id!);
+            const wonAt = now();
+
             // The Opportunity turns won first: the database only accepts closing Orders of a won one.
-            const row = await opportunityRepository.markOpportunityWon(tx, previous, { billingType, valueCents: totalOpportunityItems(items, previous.currency), evidenceFileId: evidence!.id }, now());
+            const row = await opportunityRepository.markOpportunityWon(tx, previous, { billingType, valueCents: totalOpportunityItems(items, previous.currency), evidenceFileId: evidence!.id }, wonAt);
             if (!row) throw new CrmApiError('CRM_CONFLICT');
             const orders: WonOpportunity['orders'] = [];
             // The Orders keep the commission rules of today: the payment uses these, whatever changes later (Story 13.5).
+            const needsProgress = hasBonus && campaigns.some((campaign) => campaign.rule_type === 'goal_bonus'
+                && campaign.currency === row.currency && campaignCoversDay(campaign, wonAt));
+            const sellerWins = needsProgress ? await opportunityRepository.listWonOpportunities(tx, { ownerId: row.owner_id }) : [];
             const snapshot = buildCommissionSnapshot({ ownerId: row.owner_id, isNewAccount: row.is_new_client,
-                rules: await listCommissionRules(tx), campaigns: await listCampaigns(tx, { activeOnly: true }) });
-            for (const order of closingOrders) orders.push(await insertClosingOrder(tx, id, order, snapshot));
+                rules: await listCommissionRules(tx), campaigns: snapshotCampaignRules(campaigns, {
+                    won_at: wonAt, currency: row.currency, value_cents: opportunityRepository.numericToCents(row.value),
+                }, sellerWins) });
+            for (const [index, order] of closingOrders.entries()) {
+                const orderSnapshot = index === 0 ? snapshot : { ...snapshot, campaigns: snapshot.campaigns.map((campaign) =>
+                    campaign.rule_type === 'goal_bonus' ? { ...campaign, eligible_at_close: false } : campaign) };
+                orders.push(await insertClosingOrder(tx, id, order, orderSnapshot));
+            }
             const opportunity = project({ ...row, has_items: true, owner_name: await opportunityRepository.opportunityOwnerName(tx, row.owner_id) });
             return { opportunity, orders };
         },
@@ -315,6 +330,9 @@ export function createOpportunitiesService(deps: { runWithActor?: typeof withAct
                 if (!previous) throw new CrmApiError('CRM_NOT_FOUND');
                 if (previous.revision !== parsed.data.revision) throw new CrmApiError('CRM_CONFLICT');
                 const organization = await findOrganization(tx);
+                if (actor.role === 'admin' && organization.allow_sale_cancellation && previous.owner_id) {
+                    await lockCampaignSeller(tx, previous.owner_id);
+                }
                 const payments = await listDealPaymentEvidence(tx, id);
                 const refusal = saleCancellationRefusal({
                     enabledByOrganization: organization.allow_sale_cancellation, isAdmin: actor.role === 'admin',

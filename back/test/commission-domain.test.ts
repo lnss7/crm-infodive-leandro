@@ -23,9 +23,9 @@ describe('commission in integer cents and basis points (Story 9.1)', () => {
                 cents: { netMarginCents: 52_666, commissionCents: 3_950, appliedRateBps: 750 } });
     });
 
-    it('defaults to 21% deduction and the 2% reserve when no rule exists', () => {
+    it('defaults to 21% deduction and the 10% reserve when no rule exists', () => {
         expect(calculateCommission({ ...input, items: [{ ...input.items[0], unitPriceCents: 1_000_000, costCents: 500_000, quantity: 1 }], rules: [] }))
-            .toEqual({ netMarginCents: 395_000, commissionCents: 7_900, appliedRateBps: 200 });
+            .toEqual({ netMarginCents: 395_000, commissionCents: 39_500, appliedRateBps: 1000 });
     });
 
     it('uses the new-client rate, then base, then legacy, then reserve without imposing a minimum', () => {
@@ -36,7 +36,7 @@ describe('commission in integer cents and basis points (Story 9.1)', () => {
         expect(calculateCommission(base).appliedRateBps).toBe(300);
         expect(calculateCommission({ ...base, rules: [base.rules[0]] }).appliedRateBps).toBe(100);
         expect(calculateCommission({ ...base, rules: [], legacyRateBps: 450 }).appliedRateBps).toBe(450);
-        expect(calculateCommission({ ...base, rules: [] }).appliedRateBps).toBe(200);
+        expect(calculateCommission({ ...base, rules: [] }).appliedRateBps).toBe(1000);
     });
 
     it('rounds summed rational totals once, without rounding deductions or each line', () => {

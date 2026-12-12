@@ -24,21 +24,32 @@ export const commissionRulesCreateArgsSchema = z.tuple([commissionRuleCreateSche
 export const commissionRulesUpdateArgsSchema = z.tuple([z.uuid(), commissionRuleUpdateSchema]);
 export const commissionRulesDeleteArgsSchema = z.tuple([z.uuid(), z.number().int().nonnegative()]);
 
-/** What the Order keeps of the rules of the day it was won; the commission is paid with this, whatever changes later. */
-export const commissionSnapshotSchema = z.strictObject({
-    version: z.literal(1),
+const campaignSnapshotFields = {
+    id: z.uuid(), name: z.string(), start_date: z.string(), end_date: z.string(),
+    target_cents: z.number().int().min(0), currency: z.string(),
+};
+const campaignCommissionSnapshot = z.discriminatedUnion('rule_type', [
+    z.strictObject({ ...campaignSnapshotFields, rule_type: z.literal('extra_percent'),
+        product_id: z.uuid(), extra_rate_bps: commissionRateSchema.min(1) }),
+    z.strictObject({ ...campaignSnapshotFields, rule_type: z.literal('goal_bonus'),
+        bonus_cents: z.number().int().positive(), eligible_at_close: z.boolean() }),
+]);
+export type CampaignCommissionSnapshot = z.infer<typeof campaignCommissionSnapshot>;
+
+const snapshotFields = {
     owner_id: z.uuid(),
     account_classification: accountClassificationSchema,
     deduction_bps: commissionRateSchema,
-    /** Rate used when no rule of the Seller matches. */
     fallback_rate_bps: commissionRateSchema,
-    rates: z.array(z.strictObject({ category: commissionCategorySchema, account_classification: accountClassificationSchema, rate_bps: commissionRateSchema })),
-    /** Active Campaigns of the day, kept so a later change does not rewrite the sale. */
-    campaigns: z.array(z.strictObject({
-        id: z.uuid(), name: z.string(), start_date: z.string(), end_date: z.string(),
-        target_cents: z.number().int().min(0), currency: z.string(),
-    })),
-});
+    rates: z.array(z.strictObject({ category: commissionCategorySchema,
+        account_classification: accountClassificationSchema, rate_bps: commissionRateSchema })),
+};
+
+/** Rules kept on the Order on the day of the sale. Version 1 has no payable Campaign rules. */
+export const commissionSnapshotSchema = z.discriminatedUnion('version', [
+    z.strictObject({ ...snapshotFields, version: z.literal(1), campaigns: z.array(z.strictObject(campaignSnapshotFields)) }),
+    z.strictObject({ ...snapshotFields, version: z.literal(2), campaigns: z.array(campaignCommissionSnapshot) }),
+]);
 export type CommissionSnapshot = z.infer<typeof commissionSnapshotSchema>;
 export type CommissionCategory = z.infer<typeof commissionCategorySchema>;
 export type AccountClassification = z.infer<typeof accountClassificationSchema>;

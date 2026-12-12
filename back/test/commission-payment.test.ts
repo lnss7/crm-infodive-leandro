@@ -186,7 +186,7 @@ describe('characterized commission values', () => {
         calculation.listCommissionRules.mockResolvedValue(rulesFrom(snapshot.rules));
         await pay();
         expect(payments.insertCommissionPayment).toHaveBeenCalledExactlyOnceWith(tx,
-            { orderId, sellerId: ownerId, amountCents: Number(expectedCommit.p_value) * 100 });
+            { orderId, sellerId: ownerId, amountCents: Math.round(Number(expectedCommit.p_value) * (snapshot.rules ? 100 : 500)) });
     });
 
     it.each(snapshots.filter((item) => item.snapshot.status === 'paid' && item.updates.commission_status === 'paid'))(

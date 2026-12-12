@@ -44,6 +44,9 @@ describe('campaigns contract and permission matrix (Story 9.6)', () => {
 
     it.each([
         { organization_id: ORG }, { commission_percent: 5 }, { commission_absolute: 100 }, { revision: 1 },
+        { rule_type: 'goal_bonus' }, { rule_type: 'goal_bonus', bonus_cents: 0 },
+        { rule_type: 'extra_percent', product_id: ID }, { rule_type: 'extra_percent', product_id: ID, extra_rate_bps: 10_001 },
+        { rule_type: 'extra_percent', product_id: ID, extra_rate_bps: 500, bonus_cents: 500 },
         { name: '  ' }, { target_cents: 0 }, { target_cents: 10.5 }, { currency: 'EUR' },
         { start_date: '2027-02-30' }, { end_date: '2027-02-28' },
     ])('rejects forged or invalid create fields %j', (extra) => {
@@ -54,6 +57,16 @@ describe('campaigns contract and permission matrix (Story 9.6)', () => {
         expect(campaignCreateSchema.safeParse({ ...fields, end_date: fields.start_date }).success).toBe(true);
         expect(campaignUpdateSchema.safeParse({ ...fields, revision: 0 }).success).toBe(true);
         expect(campaignUpdateSchema.safeParse(fields).success).toBe(false);
+    });
+
+    it('validates an individual bonus in the service before opening a transaction', async () => {
+        const api = apiFor('admin');
+        const response = await api(request('createCampaign', [{ ...fields, rule_type: 'goal_bonus', bonus_cents: null }]));
+        expect(response.status).toBe(400);
+        expect(runWithActor).not.toHaveBeenCalled();
+        expect(campaignCreateSchema.parse({ ...fields, rule_type: 'goal_bonus', bonus_cents: 1000 })).toMatchObject({
+            rule_type: 'goal_bonus', bonus_cents: 1000, product_id: null, extra_rate_bps: null,
+        });
     });
 
     it('refuses writes from another origin', async () => {

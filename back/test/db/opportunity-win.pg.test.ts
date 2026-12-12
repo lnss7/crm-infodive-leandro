@@ -6,7 +6,9 @@ import { createPipelineApi } from '../../src/api/pipeline';
 import type { OpportunityItemInput } from '../../src/contracts/opportunity-item';
 import { createActorDatabase, type Actor } from '../../src/db/actor';
 import type { StorageBucketPort } from '../../src/repositories/storage-bucket-repository';
+import { createCampaignService } from '../../src/services/CampaignService';
 import { createClosingEvidenceService } from '../../src/services/ClosingEvidenceService';
+import { createOrdersService } from '../../src/services/OrderService';
 import { createOpportunitiesService } from '../../src/services/DealService';
 import fixture from '../../../test/fixtures/characterization/closing/deal-closing-cases.json';
 import { pgDsn, useFoundationDatabase } from './pg-harness';
@@ -51,8 +53,8 @@ describe.skipIf(!pgDsn)('winning an opportunity: evidence, orders per distributo
             [id, org, seller.userId, dealId, change.category ?? 'ordem_compra', `${org}/deal/${dealId}/${id}-synthetic-po.pdf`, change.status ?? 'active']);
         return id;
     }
-    async function win(actor: Actor, id: string, input: object, key: string = randomUUID()) {
-        const api = createPipelineApi({ requestActor: async () => actor, service, runWithActor: app.withActor });
+    async function win(actor: Actor, id: string, input: object, key: string = randomUUID(), closingService = service) {
+        const api = createPipelineApi({ requestActor: async () => actor, service: closingService, runWithActor: app.withActor });
         const response = await api(new Request('http://localhost/api/crm/pipeline', { method: 'POST',
             headers: { 'Content-Type': 'application/json', Origin: 'http://localhost', 'Idempotency-Key': key },
             body: JSON.stringify({ op: 'winOpportunity', args: [id, input] }) }));
@@ -133,7 +135,7 @@ describe.skipIf(!pgDsn)('winning an opportunity: evidence, orders per distributo
         // Story 13.5: every Order keeps the commission rules of the day it was won.
         const kept = (await ops.query('SELECT commission_snapshot FROM sales_orders WHERE deal_id = $1', [deal.id])).rows;
         expect(kept).toHaveLength(rows.length);
-        for (const row of kept) expect(row.commission_snapshot).toMatchObject({ version: 1, owner_id: seller.userId, deduction_bps: 2100 });
+        for (const row of kept) expect(row.commission_snapshot).toMatchObject({ version: 2, owner_id: seller.userId, deduction_bps: 2100 });
         // Winning stores the single sale value: the same sum as the Orders (equal to the funnel value in the unchanged cases).
         expect(Number((await stored(deal.id)).value)).toBe(rule
             ? expectedOrders.reduce((sum, order) => sum + order.totalValue, 0) : testCase.expectedFunnelValue);
@@ -216,6 +218,63 @@ describe.skipIf(!pgDsn)('winning an opportunity: evidence, orders per distributo
         // Story 8.1 grants DELETE, but the policy only reaches manual drafts: a closing Order stays.
         expect((await app.withActor(admin, tx => tx.execute(sql`DELETE FROM sales_orders WHERE deal_id = ${deal.id}`))).rowCount).toBe(0);
         expect(await orderCount(deal.id)).toBe(1);
+    });
+
+    it('adds one full bonus per seller and omits cancelled sales from the individual threshold', async () => {
+        const firstSeller = await seedActor('vendedor');
+        const secondSeller = await seedActor('vendedor');
+        const campaignService = createCampaignService({ runWithActor: app.withActor });
+        const campaign = await campaignService.create(admin, {
+            name: 'Bônus sintético', description: '', active: true, currency: 'BRL',
+            start_date: '2026-12-01', end_date: '2026-12-31',
+            target_cents: 20_000, rule_type: 'goal_bonus', bonus_cents: 5_000,
+        });
+        let time = clock.getTime();
+        const closingService = createOpportunitiesService({ runWithActor: app.withActor,
+            now: () => new Date(time += 1000) });
+        const close = async (actor: Actor, split = false) => {
+            const deal = await withItem(actor);
+            const revision = split ? (await service.mutateItems(actor, deal.id, {
+                action: 'add', revision: deal.revision,
+                item: { ...item, distributor_id: distributors.values().next().value! },
+            })).revision : deal.revision;
+            const result = await win(actor, deal.id, { revision, billing_type: 'direct',
+                evidence_file_id: await addEvidence(deal.id) }, randomUUID(), closingService);
+            expect(result.status, JSON.stringify(result.body)).toBe(200);
+            return deal.id;
+        };
+        const orderService = createOrdersService({ runWithActor: app.withActor });
+        const commissions = async (dealId: string) => (await orderService.list(operations))
+            .filter((order) => order.deal_id === dealId).map((order) => order.commission_cents).sort();
+        const cancelled = await close(firstSeller);
+        async function cancel(dealId: string) {
+            await ops.query(`UPDATE deals SET cancelled_at = now(), cancelled_by = $2, cancel_reason = 'Motivo sintético'
+                WHERE id = $1`, [dealId, admin.userId]);
+            await ops.query(`UPDATE sales_orders SET cancelled_at = now() WHERE deal_id = $1`, [dealId]);
+        }
+        await cancel(cancelled);
+        const [first, second] = await Promise.all([close(firstSeller), close(secondSeller)]);
+        expect(await commissions(first)).toEqual([395]);
+        expect(await commissions(second)).toEqual([395]);
+        const split = await close(firstSeller, true);
+        expect(await commissions(split)).toEqual([395, 5395]);
+        expect(await commissions(await close(firstSeller))).toEqual([395]);
+        const secondAward = await close(secondSeller);
+        expect(await commissions(secondAward)).toEqual([5395]);
+        await cancel(second);
+        expect(await commissions(secondAward)).toEqual([395]);
+        const reassigned = await close(secondSeller);
+        expect(await commissions(reassigned)).toEqual([5395]);
+
+        const { rows: [payable] } = await ops.query(`UPDATE sales_orders SET status = 'cliente_pagou' WHERE deal_id = $1
+            RETURNING id, revision`, [reassigned]);
+        await ops.query(`INSERT INTO sales_order_installments (organization_id, sales_order_id, amount, due_date, received_amount, status)
+            VALUES ($1, $2, 100, '2026-12-12', 100, 'paid')`, [org, payable.id]);
+        await app.withActor(operations, (tx) => orderService.payCommission(operations, tx, payable.id, { revision: payable.revision }));
+        await cancel(secondAward);
+        expect(await commissions(reassigned)).toEqual([5395]);
+        expect(await commissions(await close(secondSeller))).toEqual([395]);
+        await campaignService.delete(admin, campaign.id, campaign.revision);
     });
 
     it('does not let the app mark an opportunity as won without the closing data', async () => {

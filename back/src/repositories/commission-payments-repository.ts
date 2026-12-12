@@ -39,12 +39,14 @@ export async function listStatementPayments(tx: ActorTransaction, filter: { sell
 
 export async function insertCommissionPayment(
     tx: ActorTransaction,
-    payment: { orderId: string; sellerId: string; amountCents: number },
+    payment: { orderId: string; sellerId: string; amountCents: number; campaignBonusIds?: string[] },
 ): Promise<void> {
     // Explicit columns preserve the application's column grants.
-    const { rows: [row] } = await tx.execute<{ id: string }>(sql`INSERT INTO ${commissionPayments} (sales_order_id, seller_id, amount)
-        VALUES (${payment.orderId}, ${payment.sellerId}, ${centsToNumeric(payment.amountCents)}) RETURNING id`);
+    const { rows: [row] } = await tx.execute<{ id: string }>(sql`INSERT INTO ${commissionPayments} (sales_order_id, seller_id, amount, campaign_bonus_ids)
+        VALUES (${payment.orderId}, ${payment.sellerId}, ${centsToNumeric(payment.amountCents)},
+            ARRAY[${sql.join((payment.campaignBonusIds ?? []).map((id) => sql`${id}::uuid`), sql`, `)}]::uuid[]) RETURNING id`);
     await appendAuditEvent(tx, { action: 'commission.paid', entity: 'commission_payments', entity_id: row.id,
         before: null,
-        after: { sales_order_id: payment.orderId, seller_id: payment.sellerId, amount_cents: payment.amountCents, currency: 'BRL' } });
+        after: { sales_order_id: payment.orderId, seller_id: payment.sellerId, amount_cents: payment.amountCents, currency: 'BRL',
+            campaign_bonus_ids: payment.campaignBonusIds ?? [] } });
 }

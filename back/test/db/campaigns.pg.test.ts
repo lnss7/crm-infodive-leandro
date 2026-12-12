@@ -90,6 +90,35 @@ describe.skipIf(!pgDsn)('campaigns, RLS, progress and transactional audit (Story
         expect(audit[1].after.name).toBe('Renomeada');
     });
 
+    it('stores coherent rules only for local products and restricts their writes to Admin', async () => {
+        const productId = randomUUID();
+        const foreignProductId = randomUUID();
+        await ops.query(`INSERT INTO products (id, organization_id, name, sku, brand)
+            VALUES ($1, $2, 'Produto sintético', 'SYN', 'Marca'), ($3, $4, 'Produto externo', 'SYN', 'Marca')`,
+        [productId, orgA, foreignProductId, orgB]);
+        const extra = { ...fields, rule_type: 'extra_percent', product_id: productId, extra_rate_bps: 250 };
+        await expect(service.create(admin, { ...extra, product_id: foreignProductId })).rejects.toMatchObject({ code: 'CRM_VALIDATION' });
+        const campaign = await service.create(admin, extra);
+        expect(campaign).toMatchObject({ rule_type: 'extra_percent', product_id: productId, extra_rate_bps: 250, bonus_cents: null });
+        await expect(app.withActor(admin, (tx) => tx.execute(sql`
+            UPDATE campaigns SET extra_rate_bps = NULL WHERE id = ${campaign.id}`)))
+            .rejects.toMatchObject({ cause: { code: '23514' } });
+        await expect(app.withActor(admin, (tx) => tx.execute(sql`
+            UPDATE campaigns SET product_id = ${foreignProductId} WHERE id = ${campaign.id}`)))
+            .rejects.toMatchObject({ cause: { code: '23503' } });
+        for (const actor of [sellerA, foreignAdmin]) {
+            const result = await app.withActor(actor, (tx) => tx.execute(sql`
+                UPDATE campaigns SET extra_rate_bps = 300 WHERE id = ${campaign.id}`));
+            expect(result.rowCount).toBe(0);
+        }
+        const updated = await service.update(admin, campaign.id, { ...fields, revision: campaign.revision,
+            rule_type: 'goal_bonus', bonus_cents: 50_000 });
+        expect(updated).toMatchObject({ rule_type: 'goal_bonus', bonus_cents: 50_000, product_id: null, extra_rate_bps: null });
+        const audit = await root.query(`SELECT "before", "after" FROM audit_events
+            WHERE entity_id = $1 AND action = 'campaign.updated'`, [campaign.id]);
+        expect(audit.rows).toMatchObject([{ before: { rule_type: 'extra_percent' }, after: { rule_type: 'goal_bonus', bonus_cents: 50_000 } }]);
+    });
+
     it('gives the Admin the team total and each Seller only their own contribution', async () => {
         const campaign = await service.create(admin, fields);
         await seedWon(sellerA, '100.00', '2027-03-10T12:00:00Z');

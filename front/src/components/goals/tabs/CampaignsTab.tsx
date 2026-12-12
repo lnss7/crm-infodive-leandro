@@ -5,6 +5,8 @@ import { Pause, Pencil, Play, Plus, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import type { Campaign, CampaignCreate, CampaignList } from '@crm/back/contracts/campaign';
 import { createCampaign, deleteCampaign, listCampaigns, updateCampaign } from '@/api-clients/campaigns';
+import type { Product } from '@crm/back/contracts/product';
+import { getProducts } from '@/api-clients/products';
 import { usePermissions } from '@/hooks/usePermissions';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -25,8 +27,8 @@ const formatPercent = (bps: number) => `${new Intl.NumberFormat('pt-BR', { maxim
 const errorMessage = (error: unknown) =>
     error instanceof Error && error.message ? error.message : 'Não foi possível concluir. Tente novamente.';
 
-const fieldsOf = ({ name, description, start_date, end_date, target_cents, currency, active }: Campaign): CampaignCreate =>
-    ({ name, description, start_date, end_date, target_cents, currency, active });
+const fieldsOf = ({ name, description, start_date, end_date, target_cents, currency, active, rule_type, product_id, extra_rate_bps, bonus_cents }: Campaign): CampaignCreate =>
+    ({ name, description, start_date, end_date, target_cents, currency, active, rule_type, product_id, extra_rate_bps, bonus_cents });
 
 export function CampaignsTab() {
     const { can } = usePermissions();
@@ -101,8 +103,7 @@ function CampaignsWorkspace() {
             </div>
 
             <p className="rounded-[var(--radius-panel)] border border-border bg-surface-subtle p-3 ds-type-metadata text-muted-foreground">
-                O realizado soma as Oportunidades ganhas dentro do período, na moeda da Campanha. O realizado por Pedidos
-                (faturado e pago) está indisponível até os Pedidos serem portados. Campanhas não entram no cálculo da Comissão.
+                O realizado soma as Oportunidades ganhas dentro do período, na moeda da Campanha.
                 {data?.scope === 'own' && ' Você vê a sua contribuição; o total do time é visível ao Admin.'}
             </p>
 
@@ -183,7 +184,7 @@ function CampaignCard({ campaign, scope, actions }: {
     scope: CampaignList['scope'];
     actions: Parameters<typeof RowActionsMenu>[0]['actions'];
 }) {
-    const { progress, currency } = campaign;
+    const { progress, currency, rule_type, bonus_cents, extra_rate_bps } = campaign;
     const achievedLabel = scope === 'team' ? 'Realizado do time' : 'Sua contribuição';
     return (
         <article aria-label={campaign.name} className="space-y-3 rounded-[var(--radius-panel)] border border-border bg-card p-4">
@@ -194,13 +195,19 @@ function CampaignCard({ campaign, scope, actions }: {
                         {formatDate(campaign.start_date)} a {formatDate(campaign.end_date)}
                         {!campaign.active && ' · Inativa'}
                     </p>
+                    {rule_type === 'goal_bonus' && bonus_cents !== null && (
+                        <p className="ds-type-metadata text-muted-foreground">Bônus individual de {formatCents(bonus_cents, 'BRL')}</p>
+                    )}
+                    {rule_type === 'extra_percent' && extra_rate_bps !== null && (
+                        <p className="ds-type-metadata text-muted-foreground">{formatPercent(extra_rate_bps)} extra na comissão do produto</p>
+                    )}
                     {campaign.description && <p className="mt-1 ds-type-body text-muted-foreground">{campaign.description}</p>}
                 </div>
                 <RowActionsMenu label={`Ações da campanha ${campaign.name}`} actions={actions} />
             </div>
             <dl className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                 <div>
-                    <dt className="ds-type-metadata text-muted-foreground">Objetivo do time</dt>
+                    <dt className="ds-type-metadata text-muted-foreground">{rule_type === 'goal_bonus' ? 'Meta individual' : 'Objetivo de vendas'}</dt>
                     <dd className="ds-type-record text-foreground tabular-nums">{formatCents(campaign.target_cents, currency)}</dd>
                 </div>
                 <div>
@@ -211,7 +218,7 @@ function CampaignCard({ campaign, scope, actions }: {
                     </dd>
                 </div>
                 <div>
-                    <dt className="ds-type-metadata text-muted-foreground">Do objetivo</dt>
+                    <dt className="ds-type-metadata text-muted-foreground">{scope === 'team' && rule_type === 'goal_bonus' ? 'Total do time sobre a meta individual' : 'Do objetivo'}</dt>
                     <dd className="ds-type-record text-foreground tabular-nums">{formatPercent(progress.percent_bps)}</dd>
                 </div>
             </dl>
@@ -240,9 +247,30 @@ function CampaignForm({ title, initial, onSubmit, onCancel }: {
     const [currency, setCurrency] = useState<Currency>(initial?.currency ?? 'BRL');
     const [target, setTarget] = useState(initial ? initial.target_cents / 100 : 0);
     const [saving, setSaving] = useState(false);
+    const [ruleType, setRuleType] = useState<Campaign['rule_type']>(initial?.rule_type ?? 'none');
+    const [productId, setProductId] = useState(initial?.product_id ?? '');
+    const [extraPercent, setExtraPercent] = useState(initial?.extra_rate_bps ? initial.extra_rate_bps / 100 : '');
+    const [bonus, setBonus] = useState(initial?.bonus_cents ? initial.bonus_cents / 100 : 0);
+    const [products, setProducts] = useState<Product[] | null>(null);
+    const [productError, setProductError] = useState<string | null>(null);
+    const [productRequest, setProductRequest] = useState(0);
+
+    useEffect(() => {
+        if (ruleType !== 'extra_percent') return;
+        let current = true;
+        void getProducts().then((result) => {
+            if (current) setProducts(result);
+        }, (error: unknown) => {
+            if (current) setProductError(errorMessage(error));
+        });
+        return () => { current = false; };
+    }, [ruleType, productRequest]);
 
     const periodInvalid = Boolean(startDate && endDate && endDate < startDate);
-    const complete = Boolean(name.trim() && startDate && endDate && target > 0) && !periodInvalid;
+    const complete = Boolean(name.trim() && startDate && endDate && target > 0) && !periodInvalid
+        && (ruleType !== 'extra_percent' || Boolean(products?.some((product) => product.id === productId)
+            && Number(extraPercent) >= 0.01 && Number(extraPercent) <= 100))
+        && (ruleType !== 'goal_bonus' || bonus >= 0.01);
 
     const submit = async (event: FormEvent) => {
         event.preventDefault();
@@ -250,6 +278,10 @@ function CampaignForm({ title, initial, onSubmit, onCancel }: {
         setSaving(true);
         await onSubmit({
             name: name.trim(), description: description.trim(), start_date: startDate, end_date: endDate,
+            rule_type: ruleType,
+            product_id: ruleType === 'extra_percent' ? productId : null,
+            extra_rate_bps: ruleType === 'extra_percent' ? Math.round(Number(extraPercent) * 100) : null,
+            bonus_cents: ruleType === 'goal_bonus' ? Math.round(bonus * 100) : null,
             currency, target_cents: Math.round(target * 100), active: initial?.active ?? true,
         });
         setSaving(false);
@@ -281,10 +313,52 @@ function CampaignForm({ title, initial, onSubmit, onCancel }: {
                     </NativeSelect>
                 </label>
                 <label className="space-y-1 ds-type-metadata-emphasis text-muted-foreground">
-                    Objetivo de vendas
+                    {ruleType === 'goal_bonus' ? 'Meta individual' : 'Objetivo de vendas'}
                     <ThemeCurrencyInput currency={currency === 'USD' ? 'US$' : 'R$'} className="pl-12 tabular-nums"
                         value={target} onChange={(event) => setTarget(Number(event.target.value))} />
                 </label>
+                <label className="space-y-1 ds-type-metadata-emphasis text-muted-foreground">
+                    Regra de comissão
+                    <NativeSelect className="w-full ds-type-control" value={ruleType}
+                        onChange={(event) => setRuleType(event.target.value as Campaign['rule_type'])}>
+                        <option value="none">Sem adicional</option>
+                        <option value="extra_percent">Percentual extra por produto</option>
+                        <option value="goal_bonus">Bônus por meta individual</option>
+                    </NativeSelect>
+                </label>
+                {ruleType === 'extra_percent' && (
+                    <>
+                        <label className="space-y-1 ds-type-metadata-emphasis text-muted-foreground">
+                            Produto
+                            <NativeSelect required className="w-full ds-type-control" disabled={!products} value={productId}
+                                onChange={(event) => setProductId(event.target.value)}>
+                                <option value="">{products || productError ? 'Selecione um produto' : 'Carregando produtos…'}</option>
+                                {products?.map((product) => (
+                                    <option key={product.id} value={product.id}>{product.name} ({product.sku})</option>
+                                ))}
+                            </NativeSelect>
+                        </label>
+                        <label className="space-y-1 ds-type-metadata-emphasis text-muted-foreground">
+                            Percentual extra (%)
+                            <Input required type="number" min="0.01" max="100" step="0.01" value={extraPercent}
+                                onChange={(event) => setExtraPercent(event.target.value)} />
+                        </label>
+                        {productError && <div>
+                            <p role="alert" className="ds-type-metadata text-destructive-readable">{productError}</p>
+                            <Button type="button" variant="outline" onClick={() => {
+                                setProductError(null);
+                                setProductRequest((request) => request + 1);
+                            }}>Recarregar produtos</Button>
+                        </div>}
+                    </>
+                )}
+                {ruleType === 'goal_bonus' && (
+                    <label className="space-y-1 ds-type-metadata-emphasis text-muted-foreground">
+                        Bônus individual (R$)
+                        <ThemeCurrencyInput currency="R$" className="pl-12 tabular-nums"
+                            value={bonus} onChange={(event) => setBonus(Number(event.target.value))} />
+                    </label>
+                )}
                 <label className="space-y-1 ds-type-metadata-emphasis text-muted-foreground sm:col-span-2 lg:col-span-4">
                     Descrição (opcional)
                     <Textarea maxLength={2000} value={description} onChange={(event) => setDescription(event.target.value)} />

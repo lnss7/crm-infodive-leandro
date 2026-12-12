@@ -5,6 +5,7 @@ import { countedOpportunityItems } from '../domain/opportunity-item';
 import {
     listOpportunityCommissionItems, listOrderCommissionItems, type CommissionItemRow,
 } from '../repositories/commission-items-repository';
+import { listCampaignBonusAwards } from '../repositories/campaigns-repository';
 import { listCommissionRules } from '../repositories/commission-rules-repository';
 
 /** An Opportunity or an Order, with the owner and classification read from the database. */
@@ -16,10 +17,20 @@ export interface CommissionSubject {
     readonly snapshot?: CommissionSnapshot | null;
 }
 
+export function hasCampaignBonus(snapshot?: CommissionSnapshot | null) {
+    return snapshot?.version === 2 && snapshot.campaigns.some((rule) => rule.rule_type === 'goal_bonus' && rule.eligible_at_close);
+}
+
+export function calculateOrderBonusAwards(tx: ActorTransaction, subjects: readonly CommissionSubject[]) {
+    const owners = new Set(subjects.filter((subject) => hasCampaignBonus(subject.snapshot)).map((subject) => subject.ownerId));
+    return owners.size ? listCampaignBonusAwards(tx, [...owners]) : Promise.resolve(new Map<string, Set<string>>());
+}
+
 async function calculate(
     tx: ActorTransaction,
     subjects: readonly CommissionSubject[],
     listItems: (tx: ActorTransaction, ids: string[]) => Promise<CommissionItemRow[]>,
+    awards?: ReadonlyMap<string, Set<string>>,
 ): Promise<Map<string, number>> {
     if (!subjects.length) return new Map();
     const items = Map.groupBy(await listItems(tx, subjects.map((subject) => subject.id)), (item) => item.recordId);
@@ -28,7 +39,7 @@ async function calculate(
     return new Map(subjects.flatMap((subject) => {
         const owned = items.get(subject.id);
         if (!owned) return [];
-        if (subject.snapshot) return [[subject.id, calculateSnapshotCommission(owned, subject.snapshot)]];
+        if (subject.snapshot) return [[subject.id, calculateSnapshotCommission(owned, subject.snapshot, awards?.get(subject.id))]];
         return [[subject.id, calculateOwnerCommission({
             ownerId: subject.ownerId, isNewAccount: subject.isNewAccount, items: owned, rules,
         })]];
@@ -40,5 +51,8 @@ async function calculate(
 export const calculateOpportunityCommissions = (tx: ActorTransaction, deals: readonly CommissionSubject[]) =>
     calculate(tx, deals, async (transaction, ids) => countedOpportunityItems(await listOpportunityCommissionItems(transaction, ids)));
 
-export const calculateOrderCommissions = (tx: ActorTransaction, orders: readonly CommissionSubject[]) =>
-    calculate(tx, orders, listOrderCommissionItems);
+export async function calculateOrderCommissions(
+    tx: ActorTransaction, orders: readonly CommissionSubject[], awards?: ReadonlyMap<string, Set<string>>,
+) {
+    return calculate(tx, orders, listOrderCommissionItems, awards ?? await calculateOrderBonusAwards(tx, orders));
+}

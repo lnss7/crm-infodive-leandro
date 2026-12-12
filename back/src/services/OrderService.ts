@@ -12,13 +12,14 @@ import { calculateSalesAlerts } from '../domain/sales-alerts';
 import { hasDatabaseErrorCode } from '../lib/database-error';
 import { requireActorPermission } from '../lib/server-authorization';
 import { findDeliveryChecklist } from '../repositories/delivery-checklists-repository';
+import { lockCampaignSeller } from '../repositories/campaigns-repository';
 import { insertCommissionPayment, listCommissionPayments } from '../repositories/commission-payments-repository';
 import { findAlertThresholds } from '../repositories/organizations-repository';
 import { lockOpportunity } from '../repositories/opportunities-repository';
 import { isDistributor } from '../repositories/opportunity-items-repository';
 import { numericToCents } from '../repositories/money';
 import * as orderRepository from '../repositories/sales-orders-repository';
-import { calculateOrderCommissions } from './commission-calculation';
+import { calculateOrderBonusAwards, calculateOrderCommissions, hasCampaignBonus } from './commission-calculation';
 
 export function createOrdersService(deps: { runWithActor?: typeof withActor; now?: () => Date } = {}) {
     const now = deps.now ?? (() => new Date());
@@ -35,16 +36,16 @@ export function createOrdersService(deps: { runWithActor?: typeof withActor; now
     }
 
     /** An Order without an Opportunity has no owner, so no commission. */
-    function calculateCommissions(tx: ActorTransaction, rows: orderRepository.StoredOrder[]) {
-        return calculateOrderCommissions(tx, rows.flatMap(row => row.owner_id
-            ? [{ id: row.id, ownerId: row.owner_id, isNewAccount: row.is_new_client === true, snapshot: row.commission_snapshot }] : []));
+    function commissionSubjects(rows: orderRepository.StoredOrder[]) {
+        return rows.flatMap(row => row.owner_id && !row.cancelled_at
+            ? [{ id: row.id, ownerId: row.owner_id, isNewAccount: row.is_new_client === true, snapshot: row.commission_snapshot }] : []);
     }
 
     /** A paid commission shows the frozen amount and is never recalculated. */
     async function projectAll(tx: ActorTransaction, rows: orderRepository.StoredOrder[]): Promise<OrderRecord[]> {
         const isPaid = (row: orderRepository.StoredOrder) => row.status === 'comissao_paga';
         const commissions = new Map([
-            ...await calculateCommissions(tx, rows.filter(row => !isPaid(row))),
+            ...await calculateOrderCommissions(tx, commissionSubjects(rows.filter(row => !isPaid(row)))),
             ...await listCommissionPayments(tx, rows.filter(isPaid).map(row => row.id)),
         ]);
         if (rows.length === 0) return [];
@@ -165,6 +166,10 @@ export function createOrdersService(deps: { runWithActor?: typeof withActor; now
         /** Runs inside the idempotent transaction: the Order is locked, recalculated, frozen and audited together. */
         async payCommission(actor: Actor, tx: ActorTransaction, id: string, { revision }: CommissionPayment): Promise<OrderRecord> {
             if (!permissionScope(actor.role, 'commissions:pay')) throw new CrmApiError('CRM_FORBIDDEN');
+            const [candidate] = await orderRepository.listOrders(tx, { id });
+            if (candidate?.owner_id && hasCampaignBonus(candidate.commission_snapshot)) {
+                await lockCampaignSeller(tx, candidate.owner_id);
+            }
             const order = await orderRepository.lockOrder(tx, id);
             if (!order) throw new CrmApiError('CRM_NOT_FOUND', 'Pedido não encontrado.');
             const [row] = await orderRepository.listOrders(tx, { id });
@@ -181,11 +186,15 @@ export function createOrdersService(deps: { runWithActor?: typeof withActor; now
             }
             requireActorPermission(actor, 'commissions:pay', { organizationId: actor.organizationId, commissionPayable: true });
             if (order.revision !== revision) throw new CrmApiError('CRM_CONFLICT');
-            const amountCents = row && (await calculateCommissions(tx, [row])).get(id);
+            const subjects = commissionSubjects([row]);
+            const awards = await calculateOrderBonusAwards(tx, subjects);
+            const amountCents = (await calculateOrderCommissions(tx, subjects, awards)).get(id);
             if (!row?.owner_id || amountCents === undefined) {
                 throw new CrmApiError('CRM_INVALID_STATE', 'Este Pedido não tem comissão: falta a Oportunidade ou os Itens.');
             }
-            await insertCommissionPayment(tx, { orderId: id, sellerId: row.owner_id, amountCents });
+            const campaignBonusIds = awards.get(id);
+            await insertCommissionPayment(tx, { orderId: id, sellerId: row.owner_id, amountCents,
+                ...(campaignBonusIds?.size ? { campaignBonusIds: [...campaignBonusIds] } : {}) });
             if (!await orderRepository.updateOrderStatus(tx, order, 'comissao_paga', now())) throw new CrmApiError('CRM_CONFLICT');
             return read(tx, id);
         },

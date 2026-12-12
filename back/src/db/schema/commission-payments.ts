@@ -19,6 +19,7 @@ export const commissionPayments = pgTable('commission_payments', {
     seller_id: uuid('seller_id').notNull().references(() => profiles.id, { onDelete: 'restrict' }),
     /** Negative when the Items were sold below cost. */
     amount: numeric('amount', { precision: 14, scale: 2 }).notNull(),
+    campaign_bonus_ids: uuid('campaign_bonus_ids').array().notNull().default(sql`'{}'::uuid[]`),
     currency: text('currency').notNull().default('BRL'),
     paid_by: uuid('paid_by').notNull().default(user).references(() => profiles.id, { onDelete: 'restrict' }),
     paid_at: timestamp('paid_at', { withTimezone: true }).notNull().defaultNow(),
