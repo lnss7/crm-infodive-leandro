@@ -12,8 +12,8 @@ Informações que **não estão no código** e que alguém precisa saber antes d
 
 ## 2. Pendências antes da entrada em produção
 
-- [ ] **Senhas do Railway Postgres:** as senhas dos papéis do banco (`crm_app`, `crm_migrator`, `crm_ops`, `crm_backup`) precisam ser rotacionadas antes do primeiro uso; as geradas no provisionamento foram compartilhadas em chat.
-- [ ] **Microsoft Entra ID:** o app ainda não foi registrado no tenant da Infodive. Sem isso o login não funciona (ver §6).
+- [ ] **Senhas do Postgres de homologação no Railway:** a senha do superusuário `postgres` e as dos papéis `crm_*` foram coladas no chat em 2026-12-09. Antes do primeiro uso: regenerar a do `postgres` no Railway, trocar as dos papéis com `ALTER ROLE ... PASSWORD`, atualizar as variáveis da Vercel e apagar a linha do histórico do shell de quem colou. O Postgres de produção ainda não recebeu os papéis; gere as senhas dele direto no gerenciador de senhas.
+- [ ] **Microsoft Entra ID:** o app `CRM-INFODIVE` já existe no tenant da Infodive (criado pelo Leandro), mas **nenhum ajuste foi feito** até 2026-12-13: tipo de conta errado, secret vencido e URL de retorno antiga. Sem isso o login não funciona, nem localmente. Checklist na seção 5.4 de `_bmad-output/planning-artifacts/o-que-falta-release-1.md`.
 - [ ] **Bucket Railway:** confirmar nome, região e credenciais do bucket de armazenamento (`S3_*`) antes de habilitar o app.
 
 ## 3. Estado das migrations
@@ -74,7 +74,7 @@ Para verificar o estado do banco novo (Railway): `SELECT * FROM __drizzle_migrat
 
 > **História 5.4 — Leads com contrato estrito:** `0010_create_leads` cria `public.leads` com FORCE RLS por Organização e papel (Admin vê e edita toda a Organização e exclui apenas Leads sem vínculos, bloqueando `Convertido`; Vendedor lê, cria e edita apenas os próprios Leads; Operações não tem acesso), grants mínimos por coluna para `crm_app` e gatilho `leads_actor_context` (`require_actor_context('organization_id')`). As operações `getLeads`, `createLead`, `updateLead` e `deleteLead` em `/api/crm/leads` passam a usar schemas `zod` estritos, `withActor`, auditoria na mesma transação (`lead.created`, `lead.updated`, `lead.deleted`) e `requireRequestActor` com a sessão Better Auth da 4.2; a etapa `'leads'` foi registrada em `portfolio-transfer.ts` para transferir apenas Leads abertos (`Novo`, `Qualificado`) no arquivamento de usuário. A conversão legada (`convertLeadToDeal`) continua no Supabase até a Story 6.2, então Leads criados no banco novo só convertem depois da 6.2. Agentes só aplicam esta migration no Postgres local/CI, nunca em banco hospedado.
 
-**História 9.1 — regras de comissão no banco novo:** `0013_commission_rules` cria regras por Vendedor, categoria e classificação `new`/`base` (valor de domínio, sem vínculo com a tabela de Contas da 5.1), em pontos-base. A tabela usa FORCE RLS, apenas Admin da Organização lê/escreve pelo app, grants por coluna e o gatilho de ator existente. `/api/crm/commission-rules` usa a matriz `commission_rules:*`, revisão para conflito de edição e auditoria na mesma transação. O cálculo novo em `domain/commission.ts` usa centavos e intermediários inteiros, arredondando apenas os totais finais, meio para cima (empates negativos afastam de zero); o adaptador legado preserva os valores subcentavo congelados na 1.3 até o porte do front na 9.2. A migração dos JSONs `profiles.commission_rules` do Supabase legado pertence ao cutover humano do Épico 11; nenhum dado hospedado foi lido ou alterado nesta história.
+**História 9.1 — regras de comissão no banco novo:** `0013_commission_rules` cria regras por Vendedor, categoria e classificação `new`/`base` (valor de domínio, sem vínculo com a tabela de Contas da 5.1), em pontos-base. A tabela usa FORCE RLS, apenas Admin da Organização lê/escreve pelo app, grants por coluna e o gatilho de ator existente. `/api/crm/commission-rules` usa a matriz `commission_rules:*`, revisão para conflito de edição e auditoria na mesma transação. O cálculo novo em `domain/commission.ts` usa centavos e intermediários inteiros, arredondando apenas os totais finais, meio para cima (empates negativos afastam de zero); o adaptador legado preserva os valores subcentavo congelados na 1.3 até o porte do front na 9.2. Não há migração dos JSONs `profiles.commission_rules` do Supabase legado: o banco novo nasce limpo (NFR-22) e o Admin cadastra as regras; nenhum dado hospedado foi lido ou alterado nesta história.
 
 **História 9.5 — metas por Vendedor:** `0016_seller_goals` cria `public.seller_goals`, uma Meta por Vendedor, ano, período (mês, trimestre ou ano) e moeda (`BRL`/`USD`), em `numeric(14,2)`. FORCE RLS: Admin lê e escreve, Vendedor lê só as próprias, Operações não tem acesso; `crm_app` só altera o valor (Vendedor, período e moeda não mudam) e toda escrita exige ator e gera auditoria. A aba Metas usa `/api/crm/seller-goals`; realizado e progresso ficam indisponíveis até Oportunidades e Pedidos serem portados. As colunas legadas de meta em `profiles` do Supabase não são migradas por esta história, e aplicar um Cenário no Planejamento ainda grava só nelas até a 9.7. Agentes não aplicam essa migration em banco hospedado.
 
@@ -110,25 +110,25 @@ Para verificar o estado do banco novo (Railway): `SELECT * FROM __drizzle_migrat
 
 > **História 8.6 — Checklist de entrega:** `0035_delivery_checklists` cria `delivery_checklists` (um por Pedido, RLS forçado; leitura de quem vê o Pedido, escrita só de Admin e Operações, `crm_app` sem DELETE). O termo de aceite em PDF é gerado no servidor a partir do checklist salvo e gravado no bucket privado; emitir de novo troca o vínculo e mantém o arquivo anterior. A passagem técnica antiga (`project_handovers`, por Oportunidade) e a rota `POST /api/delivery/acceptance-term` saem do app; os registros antigos não são convertidos por esta migration. Agentes não aplicam essa migration em banco hospedado.
 
-> **História 9.2 — Comissão prevista e por Pedido:** `0031_commission_calculation` adiciona `deals.is_new_client` (alíquota de Conta nova, padrão base) e uma política de leitura em `commission_rules` para o cálculo: Operações lê as alíquotas da Organização e o Vendedor só as próprias (a API de regras continua só do Admin). A Comissão é calculada no back, com as regras do dono da Oportunidade, categoria do Produto do Item (sem Produto, hardware) e dedução fixa de 21%. O pagamento antigo pelo Supabase saiu e volta na 9.3. No corte, importar `deals.is_new_client` e `profiles.commission_rules` para `commission_rules`.
+> **História 9.2 — Comissão prevista e por Pedido:** `0031_commission_calculation` adiciona `deals.is_new_client` (alíquota de Conta nova, padrão base) e uma política de leitura em `commission_rules` para o cálculo: Operações lê as alíquotas da Organização e o Vendedor só as próprias (a API de regras continua só do Admin). A Comissão é calculada no back, com as regras do dono da Oportunidade, categoria do Produto do Item (sem Produto, hardware) e dedução fixa de 21%. O pagamento antigo pelo Supabase saiu e volta na 9.3. Não há importação desses dados no corte: o banco novo nasce limpo (NFR-22).
 
 > **História 9.3 — Pagamento de comissão:** `0034_commission_payments` cria `commission_payments`, o valor congelado de cada comissão paga (um por Pedido). RLS: só Operações insere, e só com o Pedido em "cliente pagou" ou "distribuidor pagou"; Admin e Operações leem todos, o Vendedor só os próprios. `crm_app` não tem UPDATE nem DELETE. Sem backfill: um Pedido que já estivesse em "comissão paga" aparece sem valor. Aplicar a migration antes de publicar a aplicação.
 
 Só um humano faz isso, numa janela combinada:
 
-1. Backup: `pg_dump` usando `DATABASE_URL_MIGRATOR` (papel `crm_migrator`). Inclui o schema `auth` do Better Auth e as tabelas de negócio; os objetos do bucket ficam no Backblaze B2 (§3.2 de `o-que-falta-release-1.md`).
-2. Pause quem escreve: integrações e os scripts de operador da seção 5. Para a migration de convites, pause também a emissão e o resgate de convites.
+1. Backup: `pg_dump` com `DATABASE_URL_BACKUP` (papel `crm_backup`, só leitura). Inclui o schema `auth` do Better Auth e as tabelas de negócio. Os arquivos do bucket vão para o Backblaze B2 pelo backup agendado (história 11.3).
+2. Avise a equipe: durante a janela ninguém usa o sistema.
 3. Aplique **somente** a migration da vez com `DATABASE_URL_MIGRATOR`.
 4. Confira o histórico (`SELECT * FROM __drizzle_migrations ORDER BY created_at`), os grants e o RLS. Só depois publique o código.
 5. Saúde: `/api/health`, autenticado como admin, deve responder `200` (sem sessão: `401`/`403`; dependência fora: `503`). Abrir `/login` não prova nada. Logs da Vercel: filtre por `crm.api`.
 
 ## 5. Scripts de operador (`back/scripts/`)
 
-Todos rodam em **modo relatório** por padrão. Para escrever, é preciso `--apply` **e** `<PREFIXO>_ALLOW_APPLY=true`, além de `DATABASE_URL` do ambiente-alvo, `<PREFIXO>_ORG` (UUID da organização) e `<PREFIXO>_ACTOR` (UUID de um admin/manager ativo). Opcionalmente, `<PREFIXO>_LIMIT` (de 1 a 100, padrão 25).
+Hoje só existe um script em `back/scripts/`: `report-order-value-differences.mjs` (história 6.8), um relatório só de leitura (`BEGIN READ ONLY`) que compara o total dos Pedidos antigos com a regra do valor único. Como o banco novo nasce limpo (NFR-22), ele não tem uso na entrada em produção e pode ser apagado. Todo script novo de correção de dados segue o NFR-9: planejar, aplicar, verificar e desfazer, em modo relatório por padrão.
 
 **Seed inicial (Story 11.2):** `npm run db:seed` (em `back/`) cria a Organização e os perfis (1 a 50, ao menos um Admin) sem `ms_oid`; o vínculo com a conta Microsoft acontece no primeiro login, por e-mail (`resolve_actor`). Informe `SEED_DATABASE_URL` (papel `crm_ops`) e `SEED_FILE` (JSON fora do repo, modelo em `back/db/seed/seed.example.json`, ou `*.local.json`, ignorado pelo git) ou `SEED_ORGANIZATION_NAME` + `SEED_USERS_JSON`. Host não local exige `SEED_ALLOW_REMOTE=true`. Rodar de novo não duplica nem altera perfis existentes.
 
-**Agendamento:** nenhum timer está ativo em produção. Quando for ligar, use um host confiável, comece em modo relatório e só ative `--apply` depois de conferir os recibos. A configuração de cron/VPS não está documentada.
+**Agendamento:** nenhum cron existe ainda. A história 11.3 cria o cron do Railway para o backup; a limpeza periódica de `idempotency_keys` e `rate_limit_counters` (história 3.5, ao menos a cada hora, como `crm_ops`) pode rodar no mesmo serviço.
 
 ## 6. Configuração externa (fora do repo)
 
@@ -144,25 +144,29 @@ Todos rodam em **modo relatório** por padrão. Para escrever, é preciso `--app
   - `DATABASE_URL_MIGRATOR` — papel `crm_migrator` (migrations, bootstrap)
   - `DATABASE_URL_BACKUP` — papel `crm_backup` (backup agendado, só leitura)
   - `DATABASE_URL_OPS` — papel `crm_ops` (manutenção humana, seed)
-  - `S3_ENDPOINT`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `S3_REGION` — bucket privado do Railway; `S3_FORCE_PATH_STYLE=false` em produção.
+  - `S3_ENDPOINT`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `S3_REGION` — bucket privado do Railway. O valor de `S3_FORCE_PATH_STYLE` para o Railway ainda não foi confirmado; no MinIO local é `true`. O CORS do bucket precisa liberar as origens exatas dos ambientes.
 - **Backblaze B2 (backup):**
   - `B2_ENDPOINT`, `B2_BUCKET`, `B2_KEY_ID`, `B2_APP_KEY` — destino dos backups agendados (cron do Railway, história 11.3). O Railway Bucket não tem versionamento; o B2 é a única proteção contra exclusão acidental de arquivos. Retenção e restauração a configurar na história 11.3.
 
 ## 7. Limites que falham de forma segura
 
-Acima destes volumes a operação é recusada, em vez de devolver uma lista parcial: 5.000 contratos, 1.000 pedidos, 5.000 deals, 1.000 tickets; relatórios até 50.000 linhas e 3 MB; automação diária até 5.000 oportunidades abertas.
+Acima destes volumes a operação é recusada, em vez de gravar ou devolver algo parcial (conferido no código em 2026-12-13):
+
+- importação de Contas: 1.000 linhas (`MAX_ACCOUNT_IMPORT_ROWS`);
+- importação de itens de cotação: 5.000 linhas (`MAX_QUOTE_IMPORT_ROWS`);
+- catálogo: 1.000 produtos por lista (`catalog-repository.ts`).
+
+Outros limites (CSV do Painel, tabela de custo) estão nos contratos de `back/src/contracts/`; confira lá antes de citar um número.
 
 ## 8. Decisões de negócio pendentes
 
 Não implemente nada destes itens sem decisão do dono:
 
-- regras de comissão: arredondamento, elegibilidade e diferença entre simulador e liquidação;
-- política de compras e liquidação financeira;
-- envio e assinatura legal de contratos;
-- validade da proposta;
-- transferência de carteira de dono inativo;
-- convenção de SLA do Service Desk;
-- política de envio de dados de cliente para IA externa.
+- formulário de pedido de cada distribuidor além da Ingram (aguarda os modelos);
+- o que fazer com o E2E autenticado, que ainda usa login por senha (ver `o-que-falta-release-1.md`, seção 3.5);
+- itens da release 2 (`_bmad-output/planning-artifacts/backlog-release-2.md`): contratos legais, Service Desk, IA e a política de dados de cliente para IA externa.
+
+As regras de comissão, a elegibilidade, o cancelamento de venda e a troca de vendedor da Conta já foram decididas (`_bmad-output/planning-artifacts/respostas-dono-2026-12-11.md` e seção 7 de `o-que-falta-release-1.md`).
 
 **História 5.5 — catálogo na base nova:** a migration `0012_catalog` cria `products`, `cost_price_lists` e `cost_price_list_items`, com FORCE RLS, gatilho de ator, grants por coluna e FKs compostas por Organização. A própria lista é o histórico imutável: `crm_app` tem somente SELECT/INSERT no histórico e nos itens, sem UPDATE/DELETE/TRUNCATE. O Admin mantém produtos e importa até 500 linhas; os outros papéis só consultam. O conteúdo canônico (fabricante, moeda e linhas) recebe SHA-256 persistente com unique por Organização; nome da tabela, nome do arquivo e consentimento de criação não mudam a identidade do conteúdo. O `Idempotency-Key` da confirmação conserva a resposta por tentativa, além dessa deduplicação permanente. Custos são `numeric(14,2)`, calculados em centavos inteiros: a entrada textual com até quatro casas é arredondada em meio para cima, e valores que resultariam em zero centavo são recusados. BRL/USD permanecem separados; listas sem custo não apagam referências anteriores. As RPCs legadas de tabela de custo deixam de ser chamadas pelo app. Agentes não aplicam essa migration em banco hospedado.
 

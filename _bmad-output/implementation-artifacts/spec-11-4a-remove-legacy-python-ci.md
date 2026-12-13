@@ -2,7 +2,7 @@
 title: 'Story 11.4 (a) — remover reconcile Python legado e step do CI'
 type: 'chore'
 created: '2026-12-12'
-status: 'ready'
+status: 'done'
 route: 'oneshot'
 review_loop_iteration: 0
 context:

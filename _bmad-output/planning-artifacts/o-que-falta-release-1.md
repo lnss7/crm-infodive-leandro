@@ -1,13 +1,26 @@
 # O que falta para a release 1 do CRM Infodive
 
-Estado em 2026-12-12, depois do merge do PR #418. Este documento é o ponto de partida de quem assume o desenvolvimento, inclusive num computador novo. Leia-o inteiro antes de começar, junto com o `AGENTS.md`.
+Estado em 2026-12-13, depois do merge dos PRs #420, #421 e #422. Este documento é o ponto de partida de quem assume o desenvolvimento, inclusive num computador novo. Leia-o inteiro antes de começar, junto com o `AGENTS.md`.
 
 ## 0. Resumo
 
-- **Backend:** pronto. Os épicos 1 a 10 e 13 estão concluídos. Na 11.1 falta um ajuste pequeno, e a 11.2 (seed) está pronta. Não falta nenhuma funcionalidade de negócio no back, exceto o formulário de pedido dos outros distribuidores, que espera os modelos do dono.
+- **Backend:** pronto. Os épicos 1 a 10 e 13 estão concluídos, e também a 11.1 (fronteira fechada) e a 11.2 (seed). Não falta nenhuma funcionalidade de negócio no back, exceto o formulário de pedido dos outros distribuidores, que espera os modelos do dono.
 - **Front-end:** as telas existem e já usam o back novo, mas com o visual antigo. O design novo (épico 12) não começou, e está bloqueado até o `bmad-ux` gerar o `DESIGN.md` e o `EXPERIENCE.md`. Ninguém fez ainda a revisão manual das telas no navegador.
 - **Infra:** nada está no ar com o sistema novo. Railway e Vercel foram montados em 2026-12-09 e ficaram **desligados** de propósito. O Microsoft Entra **não funciona**: nenhum ajuste foi feito. O Supabase saiu do **código**; os projetos hospedados do Supabase só são desligados na entrada em produção.
-- **Entrada em produção:** depende de 11.3 (backup), 11.4 (roteiro e documentação) e dos passos humanos da seção 6.
+- **Entrada em produção:** depende de 11.3 (backup), do resto da 11.4 (comparação de schema e README) e dos passos humanos da seção 6.
+
+### Onde paramos (2026-12-13)
+
+Na madrugada de 2026-12-12 para 13, o agente do Windows escreveu as specs da 11.1 e da 11.4 (a, b, c) em `_bmad-output/implementation-artifacts/` e abriu quatro PRs. O orquestrador revisou:
+
+| PR | O que faz | Situação |
+| --- | --- | --- |
+| #420 | Apaga os 28 re-exports de `front/src/types/` e importa `@crm/back/contracts` direto. Fecha a 11.1. | mesclado |
+| #422 | Apaga o `crm-legacy-proposal-reconcile.py`, o teste dele, o `back/supabase/preflight/` e o passo Python do CI (11.4a). | mesclado |
+| #421 | Atualiza o `docs/OPERATIONS.md` para Railway e B2 (11.4c). Erros que sobraram foram corrigidos direto na branch em 2026-12-13. | mesclado |
+| #423 | Script `back/scripts/schema-compare.ts` (11.4b). | **aberto, pedindo correção** (seção 3.3) |
+
+Próximo passo: Entra (seção 5.4), depois a seção 9.
 
 **Não comece pela Story 1.1.** Ela está pronta há muito tempo. O estado real de cada história está em `_bmad-output/implementation-artifacts/sprint-status.yaml`. Não existem arquivos de história: o texto de cada uma está em `_bmad-output/planning-artifacts/epics.md`.
 
@@ -70,15 +83,15 @@ Pela seção 9: primeiro o ambiente local no Windows, depois o Entra, depois a r
 | 8. Pedidos, nota, parcelas, Ingram, alertas, checklist | pronto | Formulário só da Ingram; os outros distribuidores esperam os modelos. |
 | 9. Comissão, metas, campanhas, planejamento | pronto | |
 | 10. Painel, CSV, Atividades, Outlook | pronto | O consentimento do e-mail no tenant real não foi validado (seção 5.4). |
-| 11. Entrada em produção | em andamento | 11.1 quase pronta, 11.2 pronta, 11.3 e 11.4 a fazer. |
+| 11. Entrada em produção | em andamento | 11.1 e 11.2 prontas; 11.3 a fazer; 11.4 em parte (seção 3.3). |
 | 12. Design novo | não começou | Bloqueado até o `bmad-ux`. |
 | 13. Ajustes das regras de negócio | pronto | 13.1 a 13.14, todos mesclados. |
 
 ## 3. Backend: o que falta
 
-### 3.1 Story 11.1: um resto
+### 3.1 Story 11.1: concluída
 
-Os critérios dela pedem que "os re-exports de uma linha saiam". Ainda existem **28 arquivos** em `front/src/types/` que só fazem `export * from '@crm/back/contracts/...'`. Trocar os imports do front para `@crm/back/contracts/...` direto e apagar esses arquivos. É mecânico, sem mudança de comportamento. O resto da 11.1 já entrou:
+O último resto, os 28 re-exports de `front/src/types/`, saiu no PR #420. Antes já tinham entrado:
 - Supabase e iron-session fora do código (PRs #399, #404, #409, #410 e #411);
 - regra do ESLint que barra a volta do Supabase e do iron-session, mais o teste de papéis do banco (PR #413);
 - banco antigo e testes velhos fora do CI (PR #414).
@@ -94,11 +107,15 @@ A restauração precisa ser testada ao menos uma vez antes da entrada em produç
 
 ### 3.3 Story 11.4: roteiro de entrada em produção e documentação
 
-Nada foi feito. Ela inclui:
-- **`docs/OPERATIONS.md` está muito desatualizado.** As seções 1 (Ambientes), 2 (Pendências), 4 (Como aplicar migration), 5 (Scripts), 6 (Configuração externa), 7 (Limites) e 8 (Decisões pendentes) ainda descrevem o Supabase, Service Desk, automações e scripts que já saíram. Reescrever com o roteiro do §6 do PRD (seção 6 deste documento) e o processo de migrations do Drizzle.
-- **`README.md` está desatualizado.** Ainda cita Service Desk, contratos e automações, e o "Rodando localmente" não fala de Docker, migrations nem seed (a seção 8 deste documento tem o passo a passo).
-- **`AGENTS.md`:** conferir se descreve a stack nova (Drizzle, Railway, Better Auth, camadas). O título da seção 4 ainda diz "Supabase / PostgreSQL".
-- **Script de comparação de schema:** exporta o schema de produção e compara com o das migrations. O resultado esperado é zero diferenças (NFR-8).
+Dividida em três specs (`spec-11-4a`, `11-4b` e `11-4c` em `_bmad-output/implementation-artifacts/`):
+- **11.4a, limpeza do legado:** pronta (PR #422).
+- **11.4c, documentação:** o `docs/OPERATIONS.md` foi atualizado (PR #421 e correções diretas em 2026-12-13: Entra, senhas vazadas, papel do backup, limites, decisões). O `AGENTS.md` já não cita o Supabase. **Falta no `README.md`:** o "Rodando localmente" ainda não fala de Docker, migrations nem seed (a seção 8 deste documento tem o passo a passo).
+- **11.4b, comparação de schema:** PR #423 aberto. O script `back/scripts/schema-compare.ts` é só leitura e compara tabelas, colunas, tipos e nulidade do banco com o schema do Drizzle (NFR-8: esperado zero diferenças). Pedi três correções no PR:
+  1. mover o teste para `back/test/db/schema-compare.pg.test.ts`, porque fora de `test/db/` ele nunca roda com banco;
+  2. incluir `back/scripts/**` nos `paths` do job `postgres-foundation` (`.github/workflows/crm-commercial-transactions.yml`);
+  3. comparar também RLS e funções `SECURITY DEFINER`, ou registrar isso como passo seguinte.
+
+**Ponto fraco do CI descoberto na revisão:** o job `postgres-foundation`, o único que testa com Postgres, só roda quando o PR mexe nos arquivos da lista `paths` e só roda `back/test/db/`. Um PR que mexe só num service (ex.: `OrderService`) ou em `back/scripts` não roda nenhum teste com banco. A branch também não tem proteção: nenhum check é obrigatório. Vale ampliar os `paths` num PR de CI próprio.
 
 ### 3.4 Formulário de pedido dos outros distribuidores
 
@@ -106,10 +123,9 @@ Só existe o da Ingram (8.4). Os outros esperam o dono mandar cada modelo. Está
 
 ### 3.5 Limpeza e manutenção que não têm história
 
-- **`back/scripts/crm-legacy-proposal-reconcile.py` é obsoleto.** Ele corrige propostas duplicadas no banco antigo do Supabase. Pelo NFR-22, o banco antigo só tem dados de teste e é descartado: não há migração de dados. Ele pode ser apagado junto com o teste `back/test/test_legacy_proposal_reconcile.py` e o passo `Python planner tests` do `validate`. Até isso acontecer, o `docs/OPERATIONS.md` registra que ele não deve ser usado.
+- **`back/scripts/report-order-value-differences.mjs` é obsoleto.** É o relatório da 6.8 que compara o total dos Pedidos antigos com a regra nova. Como o banco novo nasce limpo, não tem uso; pode ser apagado. O `crm-legacy-proposal-reconcile.py` e o `back/supabase/preflight/` já saíram no PR #422.
 - **Manutenção periódica do banco:** ninguém agendou a limpeza de `idempotency_keys` e `rate_limit_counters`. Ela precisa rodar ao menos a cada hora como `crm_ops`; os dois `DELETE` estão no `docs/OPERATIONS.md`, história 3.5. Pode morar no mesmo cron do backup (11.3).
 - **E2E autenticado quebrado:** `npm run test:e2e` (`test/e2e/run-authenticated-smoke.mjs`) faz login por formulário de e-mail e senha, mas o login por senha saiu na 4.1. Hoje não existe teste de ponta a ponta com login. Ou se cria um jeito seguro de login de teste só em ambiente local, ou o E2E sai. Decisão do dono.
-- **`back/supabase/preflight/`** (`commercial_data_review.sql` e `commercial_transactions.sql`) é a conferência do banco antigo, citada no roteiro velho do `docs/OPERATIONS.md`. Nada no código ou no CI usa esses arquivos. Apagar junto com a reescrita do OPERATIONS (11.4).
 - **`backlog-release-2.md`** cita `back/supabase/migrations-archive/`, que saiu do repositório no PR #414 e está só no histórico do git (commit `f8bbfdf4`).
 
 ### 3.6 Correção recente que precisa de olho
@@ -251,10 +267,10 @@ O repositório não tem `.gitattributes`. O arquivo `back/db/docker-init/01-boot
 1. **Configurar o ambiente local no Windows** (seção 8) e conferir que o app sobe e as migrations passam.
 2. **Entra** (seção 5.4). Nada foi feito ainda, e sem ele ninguém entra no sistema, nem localmente. É o primeiro bloqueio.
 3. **Revisão manual das telas** (seção 4), registrando o que estiver quebrado como PR de correção, um assunto por PR.
-4. **Resto da 11.1:** os 28 re-exports.
-5. **Limpeza:** apagar o script de reconciliação obsoleto e decidir o E2E (seção 3.5).
+4. **PR #423** (comparação de schema): o autor aplica as três correções da seção 3.3 e o orquestrador revisa.
+5. **Limpeza:** apagar o `report-order-value-differences.mjs`, decidir o E2E (seção 3.5) e ampliar os `paths` do `postgres-foundation`.
 6. **`bmad-ux`**, para gerar `DESIGN.md` e `EXPERIENCE.md`, e depois o **épico 12**, tela a tela.
-7. **11.3** (backup e cron de manutenção) e **11.4** (roteiro, OPERATIONS, README, AGENTS, comparação de schema).
+7. **11.3** (backup e cron de manutenção) e o resto da **11.4** (README).
 8. **Homologação ponta a ponta**, com o roteiro da seção 6, depois de trocar as senhas vazadas.
 9. **Produção**, com o mesmo roteiro, e depois desligar o Supabase.
 10. **Formulários dos outros distribuidores**, quando chegarem os modelos.

@@ -29,7 +29,7 @@
 # - Dev moves story to 'review', then runs code-review (fresh context, different LLM recommended)
 # - Retrospective appends its action items to action_items; the status view surfaces open ones
 generated: 12-08-2026 12:00
-last_updated: 12-12-2026 18:00
+last_updated: 13-12-2026 12:00
 project: crm-infodive-leandro
 project_key: NOKEY
 tracking_system: file-system
@@ -124,10 +124,10 @@ development_status:
   epic-10-retrospective: optional
 
   epic-11: in-progress
-  11-1-fronteira-fechada-e-supabase-fora-do-código: in-progress
+  11-1-fronteira-fechada-e-supabase-fora-do-código: done
   11-2-seed-da-organização-e-dos-6-usuários: done
   11-3-backup-agendado-para-o-b2: backlog
-  11-4-roteiro-de-entrada-em-produção-e-documentação: backlog
+  11-4-roteiro-de-entrada-em-produção-e-documentação: in-progress
   epic-11-retrospective: optional
 
   epic-12: backlog

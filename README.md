@@ -1,6 +1,6 @@
 # CRM Infodive
 
-CRM B2B interno da Infodive: leads, oportunidades e pipeline, propostas e contratos (PDF/DOCX), vendas e parcelas, metas e comissões, catálogo e listas de preço, Service Desk, automações e relatórios.
+CRM B2B interno da Infodive: leads, oportunidades e pipeline, propostas, pedidos e parcelas, comissões, metas e campanhas, catálogo e tabelas de custo, atividades, e-mail pelo Outlook e painel. Contratos, Service Desk e IA ficaram para a release 2.
 
 ## Stack
 

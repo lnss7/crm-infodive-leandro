@@ -2,7 +2,7 @@
 title: 'Story 11.4 (c) — docs: tirar resíduo Supabase e refletir Railway + Backblaze'
 type: 'docs'
 created: '2026-12-12'
-status: 'ready'
+status: 'in-progress'
 route: 'oneshot'
 review_loop_iteration: 0
 context:

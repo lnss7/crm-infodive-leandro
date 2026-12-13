@@ -2,7 +2,7 @@
 title: 'Story 11.1 (resto) — remover re-exports do front e importar @crm/back/contracts direto'
 type: 'refactor'
 created: '2026-12-12'
-status: 'in-progress'
+status: 'done'
 route: 'oneshot'
 review_loop_iteration: 0
 context:
