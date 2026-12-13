@@ -1,6 +1,6 @@
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 import { Package } from 'lucide-react';
-import { formatCurrency } from '@/utils/format';
+import { formatCurrency } from '@crm/back/contracts/format';
 
 interface ProductAnalysisProps {
     data: Array<{

@@ -1,9 +1,9 @@
-import { proposalDocumentPrimitives } from '@/design-system/proposal-document-colors';
+import { proposalDocumentPrimitives } from '@crm/back/contracts/proposal-document-colors';
 import React from 'react';
 import { Cpu, HardDrive, Database, MemoryStick, Network, Zap, Settings } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
-import { getSmartProductDescription } from '@/utils/formatProductDescription';
-import { type DealProduct, type ProductTechDetail } from '@/types/deal';
+import { getSmartProductDescription } from '@crm/back/contracts/formatProductDescription';
+import { type DealProduct, type ProductTechDetail } from '@crm/back/contracts/deal';
 
 interface RawSpecEntry {
     id?: string;

@@ -21,7 +21,7 @@ import { PremiumEmptyState } from '@/components/ui/PremiumEmptyState';
 import { LeadCard } from '@/components/leads/LeadCard';
 import { EmailList } from '@/components/email/EmailList';
 import { EmailDetail } from '@/components/email/EmailDetail';
-import type { MailMessage } from '@/types/mail';
+import type { MailMessage } from '@crm/back/contracts/mail';
 import { Users, Target, TrendingUp, Zap } from 'lucide-react';
 
 const theme = new URLSearchParams(window.location.search).get('theme') === 'dark' ? 'dark' : 'light';

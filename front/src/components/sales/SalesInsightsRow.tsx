@@ -1,7 +1,7 @@
 'use client';
 
 import { ArrowUpRight } from 'lucide-react';
-import { formatCurrency } from '@/utils/format';
+import { formatCurrency } from '@crm/back/contracts/format';
 import { WorkspaceGrid, WorkspacePanel, WorkspacePanelHeader } from '@/components/layout/WorkspaceComposition';
 import type { HeatmapWeek } from '@/app/(dashboard)/sales/tabs/dashboard-metrics';
 

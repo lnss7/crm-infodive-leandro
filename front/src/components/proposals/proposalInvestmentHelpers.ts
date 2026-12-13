@@ -1,4 +1,4 @@
-import type { DealProduct } from '@/types/deal';
+import type { DealProduct } from '@crm/back/contracts/deal';
 import type { BillingOverride } from '@/hooks/useProposalEditorState';
 
 export interface DistributorBranchLike {

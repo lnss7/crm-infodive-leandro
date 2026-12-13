@@ -1,4 +1,4 @@
-import type { Activity, ActivityPriority, ActivityStatus, ActivityType } from '@/types/activity';
+import type { Activity, ActivityPriority, ActivityStatus, ActivityType } from '@crm/back/contracts/activity';
 
 export type ActivityGroupKey = 'overdue' | 'today' | 'tomorrow' | 'thisWeek' | 'later' | 'completed';
 

@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
-import type { Activity } from '../types/activity';
+import type { Activity } from '@crm/back/contracts/activity';
 import {
     getActivities,
     createActivity,

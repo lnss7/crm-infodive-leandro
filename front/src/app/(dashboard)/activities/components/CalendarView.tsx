@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
-import type { Activity } from '@/types/activity';
+import type { Activity } from '@crm/back/contracts/activity';
 
 interface CalendarViewProps {
     activities: Activity[];

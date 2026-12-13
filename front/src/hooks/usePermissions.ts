@@ -1,5 +1,5 @@
 import { useAuth } from './useAuth';
-import type { Permission } from '@/types/auth';
+import type { Permission } from '@crm/back/contracts/auth';
 
 export const usePermissions = () => {
     const { permissions = [], loading, profile } = useAuth();

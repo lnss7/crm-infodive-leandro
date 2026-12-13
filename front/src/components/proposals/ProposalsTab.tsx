@@ -6,8 +6,8 @@ import { PremiumEmptyState } from '@/components/ui/PremiumEmptyState';
 import { getProposal, listProposals } from '@/api-clients/proposals';
 import { toProposalView } from '@crm/back/contracts/proposal-view';
 import { ProposalRow } from './ProposalRow';
-import type { Proposal } from '@/types/proposal';
-import { PROPOSAL_STATUS } from '@/lib/constants';
+import type { Proposal } from '@crm/back/contracts/proposal';
+import { PROPOSAL_STATUS } from '@crm/back/contracts/constants';
 import { ShieldCheck, Send, User } from 'lucide-react';
 import { toast } from 'sonner';
 

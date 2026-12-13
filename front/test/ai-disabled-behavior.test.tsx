@@ -64,7 +64,7 @@ import { ActivityRemindersPanel } from '@/components/activities/ActivityReminder
 import { SalesRiskAlertsPanel } from '@/components/sales/SalesRiskAlertsPanel';
 import { InstallmentsTab } from '@/app/(dashboard)/sales/tabs/InstallmentsTab';
 import { ProposalEditorClient } from '@/components/proposals/editor/ProposalEditorClient';
-import type { Deal } from '@/types/deal';
+import type { Deal } from '@crm/back/contracts/deal';
 
 describe('Story 2.1 — AI completely disabled (behavioral verification)', () => {
     const fetchMock = vi.fn();

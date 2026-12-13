@@ -6,7 +6,7 @@ import { cn } from '@/lib/utils';
 import { BarChart3, Building2, Calendar, CircleDollarSign, Coins, FileSpreadsheet, Target, Inbox, Kanban, LayoutDashboard, LogOut, Package, Settings, Users, X } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import type { Permission } from '@/types/auth';
+import type { Permission } from '@crm/back/contracts/auth';
 import { usePermissions } from '@/hooks/usePermissions';
 import { useAuth } from '@/hooks/useAuth';
 

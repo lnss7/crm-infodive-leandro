@@ -1,9 +1,9 @@
 'use client';
 
 import React, { createContext, useEffect, useState, useMemo, useCallback, useRef } from 'react';
-import { Profile, AuthContextType, Permission } from '@/types/auth';
+import { Profile, AuthContextType, Permission } from '@crm/back/contracts/auth';
 import { usePathname, useRouter } from 'next/navigation';
-import { isPublicRoute } from '@/lib/public-routes';
+import { isPublicRoute } from '@crm/back/contracts/public-routes';
 
 export const AuthContext = createContext<AuthContextType>({
     user: null,

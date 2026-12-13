@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { proposalDocumentColors, proposalDocumentPrimitives } from '../src/design-system/proposal-document-colors';
+import { proposalDocumentColors, proposalDocumentPrimitives } from '@crm/back/contracts/proposal-document-colors';
 
 describe('Commercial proposal paper palette defaults', () => {
     it('preserves the approved paper defaults and readable ink without browser dark mode', () => {

@@ -1,6 +1,6 @@
 import React from 'react';
 import { Layout } from 'lucide-react';
-import { formatCurrency } from '@/utils/analytics';
+import { formatCurrency } from '@crm/back/contracts/analytics';
 
 export interface ProposalProductTableItem {
     name?: string;

@@ -8,11 +8,11 @@ import { ProposalVersionHistory } from './ProposalVersionHistory';
 import { ViewProposalActionsTab } from './ViewProposalActionsTab';
 import { downloadProposalExport } from '@/api-clients/proposals';
 import { ProposalBrandProvider } from './ProposalBrandContext';
-import { formatCurrency } from '@/utils/analytics';
-import { PROPOSAL_STATUS } from '@/lib/constants';
+import { formatCurrency } from '@crm/back/contracts/analytics';
+import { PROPOSAL_STATUS } from '@crm/back/contracts/constants';
 import { ShieldCheck, Send, History, FileText, TrendingUp, User, Calendar } from 'lucide-react';
-import type { Proposal } from '@/types/proposal';
-import type { Deal } from '@/types/deal';
+import type { Proposal } from '@crm/back/contracts/proposal';
+import type { Deal } from '@crm/back/contracts/deal';
 import type { ChangeProposalStatusInput, ProposalExportFormat } from '@crm/back/contracts/proposal-document';
 
 interface ViewProposalModalProps {

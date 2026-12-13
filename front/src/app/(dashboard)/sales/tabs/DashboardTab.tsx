@@ -2,7 +2,7 @@
 
 import React, { useMemo } from 'react';
 import type { OrderRecord } from '@/hooks/useSalesOrders';
-import { formatCurrency } from '@/utils/format';
+import { formatCurrency } from '@crm/back/contracts/format';
 import { Clock, FileText, ShoppingBag, TrendingUp } from 'lucide-react';
 import {
     Area,

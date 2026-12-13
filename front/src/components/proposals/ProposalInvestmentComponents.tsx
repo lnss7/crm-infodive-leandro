@@ -1,14 +1,14 @@
-import { proposalDocumentPrimitives } from '@/design-system/proposal-document-colors';
+import { proposalDocumentPrimitives } from '@crm/back/contracts/proposal-document-colors';
 import React from 'react';
-import type { DealProduct } from '@/types/deal';
-import { isSoftware, getClassificationLabel } from '@/utils/productClassification';
+import type { DealProduct } from '@crm/back/contracts/deal';
+import { isSoftware, getClassificationLabel } from '@crm/back/contracts/productClassification';
 import {
     buildProposalDisplayItem,
     formatProposalDisplayCurrency,
     getProposalDisplayCurrencyTotals,
     getProposalPricingLabels,
     type ProposalDisplayPricingGroup,
-} from './proposalDisplayValues';
+} from '@crm/back/contracts/proposalDisplayValues';
 
 interface ProposalInvestmentTableProps {
     group: ProposalDisplayPricingGroup;

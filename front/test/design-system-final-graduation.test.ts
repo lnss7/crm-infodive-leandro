@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { proposalDocumentBand, proposalDocumentPrimitives } from '../src/design-system/proposal-document-colors';
+import { proposalDocumentBand, proposalDocumentPrimitives } from '@crm/back/contracts/proposal-document-colors';
 import {
     organizationBrandDefaults,
     dealRoomDefaultThemeColor,

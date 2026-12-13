@@ -22,7 +22,7 @@ import { DirectoryResults } from '@/components/layout/DirectoryResults';
 import { Button } from '@/components/ui/button';
 import { RowActionsMenu } from '@/components/ui/row-actions-menu';
 import { ViewToggle, type ViewMode } from '@/components/ui/ViewToggle';
-import { formatCurrency } from '@/utils/format';
+import { formatCurrency } from '@crm/back/contracts/format';
 
 const STAGE_STYLES: Record<OpportunityStage, { accent: string; surface: string }> = {
     qualification: { accent: 'bg-stage-qualification', surface: 'bg-surface-subtle border-stage-qualification/20' },

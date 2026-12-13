@@ -3,7 +3,7 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Activity as ActivityIcon } from 'lucide-react';
 import { describe, expect, it, vi } from 'vitest';
-import type { Deal } from '@/types/deal';
+import type { Deal } from '@crm/back/contracts/deal';
 import { NativeSelect } from '@/components/ui/native-select';
 import { RowActionsMenu } from '@/components/ui/row-actions-menu';
 import { StatsGrid } from '@/components/layout/StatsGrid';

@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 import { CRM_ERRORS } from '@crm/back/contracts/api-rpc';
 import { BETTER_AUTH_SESSION_COOKIE_NAMES } from '@crm/back/contracts/auth';
-import { isPublicRoute } from '@/lib/public-routes';
+import { isPublicRoute } from '@crm/back/contracts/public-routes';
 
 const HMAC_ALGORITHM = { name: 'HMAC', hash: 'SHA-256' } as const;
 

@@ -3,7 +3,7 @@
 import { useState, useCallback, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
-import type { Deal } from '@/types/deal';
+import type { Deal } from '@crm/back/contracts/deal';
 import type { ProposalEditorState, SectionDef } from '@/hooks/useProposalEditorState';
 import type { ProposalContent, ProposalExportFormat } from '@crm/back/contracts/proposal-document';
 import { downloadProposalExport, saveProposal } from '@/api-clients/proposals';

@@ -2,7 +2,7 @@
 import React, { useState } from 'react';
 import { X, AlertCircle } from 'lucide-react';
 import { OPPORTUNITY_LOSS_NOTES_LIMIT, OPPORTUNITY_LOSS_REASONS, type OpportunityLossReason } from '@crm/back/contracts/opportunity';
-import type { Deal } from '@/types/deal';
+import type { Deal } from '@crm/back/contracts/deal';
 
 interface LostDealModalProps {
     deal: Pick<Deal, 'title'>;

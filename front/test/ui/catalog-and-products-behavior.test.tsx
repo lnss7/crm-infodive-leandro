@@ -3,7 +3,7 @@ import React from 'react';
 import { render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AuthContextType, Profile } from '@crm/back/contracts/auth';
-import type { Product } from '@/types/product';
+import type { Product } from '@crm/back/contracts/product';
 import { AuthContext } from '@/components/providers/AuthProvider';
 import { useProducts } from '@/hooks/useProducts';
 

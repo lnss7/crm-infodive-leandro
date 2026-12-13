@@ -3,9 +3,9 @@
 import React from 'react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
-import { PROPOSAL_STATUS } from '@/lib/constants';
+import { PROPOSAL_STATUS } from '@crm/back/contracts/constants';
 import { Zap, Download, Send, FileText, Loader2 } from 'lucide-react';
-import type { Proposal } from '@/types/proposal';
+import type { Proposal } from '@crm/back/contracts/proposal';
 import type { ChangeProposalStatusInput, ProposalExportFormat } from '@crm/back/contracts/proposal-document';
 
 interface StatusInfo {

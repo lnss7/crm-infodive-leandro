@@ -14,7 +14,7 @@ import {
 } from 'recharts';
 import { AccessibleChart } from '@/components/charts/AccessibleChart';
 import { WorkspaceGrid, WorkspacePanel, WorkspacePanelHeader } from '@/components/layout/WorkspaceComposition';
-import { formatCurrency } from '@/utils/format';
+import { formatCurrency } from '@crm/back/contracts/format';
 import type { EntityDataPoint, StatusDataPoint } from '@/app/(dashboard)/sales/tabs/dashboard-metrics';
 
 interface SalesSecondaryChartsProps {

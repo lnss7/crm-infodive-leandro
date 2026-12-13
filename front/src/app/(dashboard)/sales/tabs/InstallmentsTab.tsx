@@ -7,7 +7,7 @@ import type { OrderInstallmentRecord } from '@crm/back/contracts/order';
 import { registerInstallmentPayment } from '@/api-clients/sales';
 import { InstallmentPaymentDialog } from '@/components/sales/InstallmentPaymentDialog';
 import { reverseInstallment } from '@/components/sales/reverse-installment';
-import { formatCurrency } from '@/utils/format';
+import { formatCurrency } from '@crm/back/contracts/format';
 import { toast } from 'sonner';
 import {
     CheckCircle2,

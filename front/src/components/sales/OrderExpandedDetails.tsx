@@ -16,7 +16,7 @@ import { DocumentsTab } from '@/components/shared/DocumentsTab';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import type { OrderRecord } from '@/hooks/useSalesOrders';
-import { formatCurrency } from '@/utils/format';
+import { formatCurrency } from '@crm/back/contracts/format';
 
 interface OrderExpandedDetailsProps {
     order: OrderRecord;

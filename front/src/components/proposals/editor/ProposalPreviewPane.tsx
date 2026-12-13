@@ -4,8 +4,8 @@ import React from 'react';
 import { ChevronLeft, ChevronRight, EyeOff } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Button } from '@/components/ui/button';
-import { formatCurrency } from '@/utils/format';
-import type { Deal } from '@/types/deal';
+import { formatCurrency } from '@crm/back/contracts/format';
+import type { Deal } from '@crm/back/contracts/deal';
 import type {
     SectionId,
     SectionDef,

@@ -1,4 +1,4 @@
-import type { Account, AccountBranch } from '@/types/account';
+import type { Account, AccountBranch } from '@crm/back/contracts/account';
 
 export const CUSTOMER_SEGMENTS = [
     { value: 'Geral', label: 'Geral' },

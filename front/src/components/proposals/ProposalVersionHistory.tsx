@@ -5,7 +5,7 @@ import { toast } from 'sonner';
 import type { ProposalVersionSummary } from '@crm/back/contracts/proposal-document';
 import { formatProposalDisplayCurrency } from '@crm/back/contracts/proposalDisplayValues';
 import { getProposal } from '@/api-clients/proposals';
-import type { Proposal } from '@/types/proposal';
+import type { Proposal } from '@crm/back/contracts/proposal';
 import { Button } from '@/components/ui/button';
 
 export function ProposalVersionHistory({ proposal }: { proposal: Proposal }) {

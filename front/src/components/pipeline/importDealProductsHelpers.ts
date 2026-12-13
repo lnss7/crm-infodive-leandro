@@ -8,7 +8,7 @@ import {
     type ColumnMapping,
 } from '@/utils/excelParser';
 import { parseXML } from '@/utils/xmlParser';
-import type { Product } from '@/types/product';
+import type { Product } from '@crm/back/contracts/product';
 import { normalizePricingModel, type PricingModel } from './product-row/pricingModel';
 
 export interface ProductItem {

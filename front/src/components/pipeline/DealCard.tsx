@@ -5,7 +5,7 @@ import { Draggable } from '@hello-pangea/dnd';
 import { Calendar, Clock, GripHorizontal, ShoppingBag } from 'lucide-react';
 import { motion } from 'framer-motion';
 import type { OpportunityRecord } from '@crm/back/contracts/opportunity';
-import { formatCurrency } from '@/utils/format';
+import { formatCurrency } from '@crm/back/contracts/format';
 
 interface DealCardProps {
     deal: OpportunityRecord;

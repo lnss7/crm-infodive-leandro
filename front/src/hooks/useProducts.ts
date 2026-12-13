@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { getProducts } from '@/api-clients/products';
-import type { Product } from '@/types/product';
+import type { Product } from '@crm/back/contracts/product';
 import { useAuth } from './useAuth';
 
 type CatalogState={scope:string;products:Product[];error:string|null};

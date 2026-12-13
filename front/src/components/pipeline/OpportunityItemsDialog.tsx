@@ -10,7 +10,7 @@ import { Button } from '@/components/ui/button';
 import { Dialog } from '@/components/ui/dialog';
 import { RowActionsMenu } from '@/components/ui/row-actions-menu';
 import { ThemeInput, ThemeLabel, ThemeSelect } from '@/components/ui/theme/ThemeComponents';
-import { formatCurrency } from '@/utils/format';
+import { formatCurrency } from '@crm/back/contracts/format';
 import { QuoteImportPanel } from './QuoteImportPanel';
 
 const categories = { hardware: 'Hardware', software: 'Software', services: 'Serviços' } as const;

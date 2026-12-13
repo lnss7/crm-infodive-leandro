@@ -1,5 +1,5 @@
 import { useProposalBrand } from './ProposalBrandContext';
-import { proposalDocumentPrimitives, proposalDocumentBand } from '@/design-system/proposal-document-colors';
+import { proposalDocumentPrimitives, proposalDocumentBand } from '@crm/back/contracts/proposal-document-colors';
 import React from 'react';
 
 interface ProposalDifferentialsPageProps {

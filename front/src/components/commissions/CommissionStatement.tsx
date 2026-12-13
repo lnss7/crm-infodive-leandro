@@ -9,7 +9,7 @@ import { Button } from '@/components/ui/button';
 import { LoadingSpinner } from '@/components/ui/loading-spinner';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { ThemeInput } from '@/components/ui/theme/ThemeComponents';
-import { formatCurrency, formatDate } from '@/utils/format';
+import { formatCurrency, formatDate } from '@crm/back/contracts/format';
 
 const STATUS: Record<CommissionStatementStatus, { label: string; total: string; badge: string }> = {
     predicted: { label: 'Prevista', total: 'Total previsto', badge: 'bg-info-subtle text-muted-foreground border-border' },

@@ -1,9 +1,9 @@
 import { useProposalBrand } from './ProposalBrandContext';
-import { proposalDocumentPrimitives, proposalDocumentBand } from '@/design-system/proposal-document-colors';
+import { proposalDocumentPrimitives, proposalDocumentBand } from '@crm/back/contracts/proposal-document-colors';
 import React from 'react';
-import type { Deal, DealProduct } from '@/types/deal';
+import type { Deal, DealProduct } from '@crm/back/contracts/deal';
 import { ProposalHardwareProduct } from './ProposalHardwareProduct';
-import { isHardware, isSupport, isService } from '@/utils/productClassification';
+import { isHardware, isSupport, isService } from '@crm/back/contracts/productClassification';
 
 interface ProposalHardwarePageProps {
     deal: Deal;

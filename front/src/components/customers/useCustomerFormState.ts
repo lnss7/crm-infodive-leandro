@@ -13,7 +13,7 @@ import type {
     AccountUpdateInput,
 } from '@crm/back/contracts/account';
 import { createAccount, updateAccount, updateAccountBilling } from '@/api-clients/customers';
-import { CONFIG } from '@/lib/config';
+import { CONFIG } from '@crm/back/contracts/config';
 import {
     createEmptyBranch,
     createEmptyCustomerFormData,

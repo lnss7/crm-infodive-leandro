@@ -3,7 +3,7 @@
 import React from 'react';
 import { Input } from '@/components/ui/input';
 import { NativeSelect } from '@/components/ui/native-select';
-import type { Deal } from '@/types/deal';
+import type { Deal } from '@crm/back/contracts/deal';
 import type {
     SectionId,
     ProposalEditorState,

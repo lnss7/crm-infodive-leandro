@@ -6,7 +6,7 @@ import { toast } from 'sonner';
 import type { InvoicePreview } from '@crm/back/contracts/invoice';
 import type { OrderRecord } from '@crm/back/contracts/order';
 import { attachInvoice, uploadInvoice } from '@/api-clients/sales';
-import { formatCurrency } from '@/utils/format';
+import { formatCurrency } from '@crm/back/contracts/format';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {

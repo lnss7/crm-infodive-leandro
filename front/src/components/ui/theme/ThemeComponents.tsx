@@ -91,7 +91,7 @@ export const ThemeReadOnlyField = ({ children, className }: { children: ReactNod
 
 // --- Specific Widgets ---
 
-import { formatCurrency } from '@/utils/format';
+import { formatCurrency } from '@crm/back/contracts/format';
 
 export const ThemeCurrencyInput = React.forwardRef<HTMLInputElement, Omit<ThemeInputProps, 'value' | 'onChange'> & {
     value?: number | string,

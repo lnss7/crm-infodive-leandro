@@ -1,8 +1,8 @@
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Cell, LineChart, Line, PieChart, Pie } from 'recharts';
 import { AccessibleChart } from '@/components/charts/AccessibleChart';
 import { Package } from 'lucide-react';
-import { formatCurrency } from '@/utils/format';
-import { monthLabel, reportingMonthKeys, type ConversionFunnelData, type SalesPerformance as SalesPerformanceData } from '@/utils/analytics';
+import { formatCurrency } from '@crm/back/contracts/format';
+import { monthLabel, reportingMonthKeys, type ConversionFunnelData, type SalesPerformance as SalesPerformanceData } from '@crm/back/contracts/analytics';
 
 function EmptyChartState({ message = 'Sem dados para os filtros selecionados.' }: { message?: string }) {
     return (

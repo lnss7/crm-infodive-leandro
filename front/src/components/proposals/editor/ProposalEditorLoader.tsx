@@ -6,7 +6,7 @@ import { Loader2 } from 'lucide-react';
 import type { ProposalEditorData } from '@crm/back/contracts/proposal-document';
 import { toProposalProduct } from '@crm/back/contracts/proposal-view';
 import { getProposalEditor } from '@/api-clients/proposals';
-import type { Deal } from '@/types/deal';
+import type { Deal } from '@crm/back/contracts/deal';
 import { ProposalBrandProvider } from '../ProposalBrandContext';
 import { ProposalEditorClient } from './ProposalEditorClient';
 

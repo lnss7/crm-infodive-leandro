@@ -2,7 +2,7 @@
 import { Inbox,Send,File,Trash2,AlertCircle,Plus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
-import type { MailFolder } from '@/types/mail';
+import type { MailFolder } from '@crm/back/contracts/mail';
 interface EmailSidebarProps {selectedFolder:MailFolder;onSelectFolder:(folder:MailFolder)=>void;onCompose:()=>void;}
 const folders=[{id:'inbox',label:'Entrada',icon:Inbox},{id:'sent',label:'Enviados',icon:Send},{id:'drafts',label:'Rascunhos',icon:File},{id:'spam',label:'Spam',icon:AlertCircle},{id:'trash',label:'Lixeira',icon:Trash2}] as const;
 export function EmailSidebar({selectedFolder,onSelectFolder,onCompose}:EmailSidebarProps){

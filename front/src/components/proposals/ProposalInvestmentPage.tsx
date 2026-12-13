@@ -1,11 +1,11 @@
 import { useProposalBrand } from './ProposalBrandContext';
-import { proposalDocumentPrimitives, proposalDocumentBand } from '@/design-system/proposal-document-colors';
+import { proposalDocumentPrimitives, proposalDocumentBand } from '@crm/back/contracts/proposal-document-colors';
 import React from 'react';
-import type { Deal } from '@/types/deal';
+import type { Deal } from '@crm/back/contracts/deal';
 import type { BillingOverride } from '@/hooks/useProposalEditorState';
 import { ProposalInvestmentTable, ProposalInvestmentOptionals } from './ProposalInvestmentComponents';
-import { buildProposalDisplayGroups } from './proposalDisplayValues';
-import { sortProductsHierarchically } from '@/utils/productSorting';
+import { buildProposalDisplayGroups } from '@crm/back/contracts/proposalDisplayValues';
+import { sortProductsHierarchically } from '@crm/back/contracts/productSorting';
 import {
     buildInvestmentBillingGroups,
     chunkOptionalProducts,

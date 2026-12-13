@@ -10,7 +10,7 @@ import {
     Phone,
     Users,
 } from 'lucide-react';
-import type { Activity, ActivityType } from '@/types/activity';
+import type { Activity, ActivityType } from '@crm/back/contracts/activity';
 import {
     ACTIVITY_PRIORITY_COLORS,
     ACTIVITY_PRIORITY_LABELS,

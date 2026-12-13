@@ -4,7 +4,7 @@ import React, { useState } from 'react';
 import { toast } from 'sonner';
 import { getInvoiceDownloadUrl } from '@/api-clients/sales';
 import { type OrderRecord, type OrderStatus } from '@/hooks/useSalesOrders';
-import { formatCurrency } from '@/utils/format';
+import { formatCurrency } from '@crm/back/contracts/format';
 import {
     CheckCircle2,
     ChevronRight,

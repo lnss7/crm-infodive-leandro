@@ -1,7 +1,7 @@
-import { proposalDocumentPrimitives } from '@/design-system/proposal-document-colors';
+import { proposalDocumentPrimitives } from '@crm/back/contracts/proposal-document-colors';
 import React from 'react';
-import type { DealProduct } from '@/types/deal';
-import { formatProductDescription } from '@/utils/formatProductDescription';
+import type { DealProduct } from '@crm/back/contracts/deal';
+import { formatProductDescription } from '@crm/back/contracts/formatProductDescription';
 
 interface ProposalSoftwareMainHighlightProps {
     softwareName: string;

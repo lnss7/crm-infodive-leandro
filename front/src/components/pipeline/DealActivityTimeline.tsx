@@ -2,8 +2,8 @@
 
 import React from 'react';
 import { CalendarClock, History } from 'lucide-react';
-import type { Deal } from '@/types/deal';
-import type { Activity } from '@/types/activity';
+import type { Deal } from '@crm/back/contracts/deal';
+import type { Activity } from '@crm/back/contracts/activity';
 
 type Props = { deal?: Deal; activities?: Activity[]; compact?: boolean };
 type PersistedActivity = Activity & { created_at?: string };

@@ -1,7 +1,7 @@
 'use client';
 
 import { usePermissions } from '@/hooks/usePermissions';
-import { Permission } from '@/types/auth';
+import { Permission } from '@crm/back/contracts/auth';
 
 interface PermissionGateProps {
     permission: Permission | Permission[];

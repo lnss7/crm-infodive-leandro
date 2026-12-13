@@ -1,6 +1,6 @@
 import React from 'react';
 import { TrendingUp, DollarSign, Minus, FileText } from 'lucide-react';
-import { formatCurrency as formatCurrencyUtil } from '@/utils/format';
+import { formatCurrency as formatCurrencyUtil } from '@crm/back/contracts/format';
 
 interface FinancialSummaryCardProps {
     grossRevenue: number;

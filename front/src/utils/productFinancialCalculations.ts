@@ -1,6 +1,6 @@
-import type { DealProduct, ProductTechDetail } from '@/types/deal';
-import type { Profile } from '@/types/profile';
-import type { Account, AccountBranch } from '@/types/account';
+import type { DealProduct, ProductTechDetail } from '@crm/back/contracts/deal';
+import type { Profile } from '@crm/back/contracts/profile';
+import type { Account, AccountBranch } from '@crm/back/contracts/account';
 import { normalizePresentInUsdState } from '@/components/pipeline/product-row/presentInUsd';
 
 export interface ProductFinancialMetrics {

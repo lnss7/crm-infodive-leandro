@@ -4,7 +4,7 @@ import React, { useState } from 'react';
 import { toast } from 'sonner';
 import type { OrderRecord } from '@crm/back/contracts/order';
 import { payCommission } from '@/api-clients/sales';
-import { formatCurrency } from '@/utils/format';
+import { formatCurrency } from '@crm/back/contracts/format';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
