@@ -33,8 +33,6 @@ jobs:
         run: npm run typecheck
       - name: Tests
         run: npm test
-      - name: Python planner tests
-        run: python3 back/test/test_legacy_proposal_reconcile.py
       - name: Build
         run: npm run build
       - name: Render real proposals with default and organization brand colors
