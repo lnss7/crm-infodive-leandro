@@ -124,7 +124,7 @@ Só um humano faz isso, numa janela combinada:
 
 ## 5. Scripts de operador (`back/scripts/`)
 
-Hoje só existe um script em `back/scripts/`: `report-order-value-differences.mjs` (história 6.8), um relatório só de leitura (`BEGIN READ ONLY`) que compara o total dos Pedidos antigos com a regra do valor único. Como o banco novo nasce limpo (NFR-22), ele não tem uso na entrada em produção e pode ser apagado. Todo script novo de correção de dados segue o NFR-9: planejar, aplicar, verificar e desfazer, em modo relatório por padrão.
+Hoje não há scripts de operador em `back/scripts/`. Todo script novo de correção de dados segue o NFR-9: planejar, aplicar, verificar e desfazer, em modo relatório por padrão.
 
 **Seed inicial (Story 11.2):** `npm run db:seed` (em `back/`) cria a Organização e os perfis (1 a 50, ao menos um Admin) sem `ms_oid`; o vínculo com a conta Microsoft acontece no primeiro login, por e-mail (`resolve_actor`). Informe `SEED_DATABASE_URL` (papel `crm_ops`) e `SEED_FILE` (JSON fora do repo, modelo em `back/db/seed/seed.example.json`, ou `*.local.json`, ignorado pelo git) ou `SEED_ORGANIZATION_NAME` + `SEED_USERS_JSON`. Host não local exige `SEED_ALLOW_REMOTE=true`. Rodar de novo não duplica nem altera perfis existentes.
 
