@@ -1,0 +1,264 @@
+{
+  "tables": [
+    {
+      "schema": "auth",
+      "name": "account",
+      "enabled": true,
+      "forced": true
+    },
+    {
+      "schema": "auth",
+      "name": "session",
+      "enabled": true,
+      "forced": true
+    },
+    {
+      "schema": "auth",
+      "name": "user",
+      "enabled": true,
+      "forced": true
+    },
+    {
+      "schema": "auth",
+      "name": "verification",
+      "enabled": true,
+      "forced": true
+    },
+    {
+      "schema": "public",
+      "name": "account_branches",
+      "enabled": true,
+      "forced": true
+    },
+    {
+      "schema": "public",
+      "name": "account_documents",
+      "enabled": true,
+      "forced": true
+    },
+    {
+      "schema": "public",
+      "name": "accounts",
+      "enabled": true,
+      "forced": true
+    },
+    {
+      "schema": "public",
+      "name": "activities",
+      "enabled": true,
+      "forced": true
+    },
+    {
+      "schema": "public",
+      "name": "activity_monitoring_rules",
+      "enabled": true,
+      "forced": true
+    },
+    {
+      "schema": "public",
+      "name": "activity_reminders",
+      "enabled": true,
+      "forced": true
+    },
+    {
+      "schema": "public",
+      "name": "audit_events",
+      "enabled": true,
+      "forced": true
+    },
+    {
+      "schema": "public",
+      "name": "campaigns",
+      "enabled": true,
+      "forced": true
+    },
+    {
+      "schema": "public",
+      "name": "commission_payments",
+      "enabled": true,
+      "forced": true
+    },
+    {
+      "schema": "public",
+      "name": "commission_rules",
+      "enabled": true,
+      "forced": true
+    },
+    {
+      "schema": "public",
+      "name": "contact_suggestion_blocks",
+      "enabled": true,
+      "forced": true
+    },
+    {
+      "schema": "public",
+      "name": "contact_suggestions",
+      "enabled": true,
+      "forced": true
+    },
+    {
+      "schema": "public",
+      "name": "contacts",
+      "enabled": true,
+      "forced": true
+    },
+    {
+      "schema": "public",
+      "name": "cost_price_list_items",
+      "enabled": true,
+      "forced": true
+    },
+    {
+      "schema": "public",
+      "name": "cost_price_lists",
+      "enabled": true,
+      "forced": true
+    },
+    {
+      "schema": "public",
+      "name": "deals",
+      "enabled": true,
+      "forced": true
+    },
+    {
+      "schema": "public",
+      "name": "delivery_checklist_templates",
+      "enabled": true,
+      "forced": true
+    },
+    {
+      "schema": "public",
+      "name": "delivery_checklists",
+      "enabled": true,
+      "forced": true
+    },
+    {
+      "schema": "public",
+      "name": "idempotency_keys",
+      "enabled": true,
+      "forced": true
+    },
+    {
+      "schema": "public",
+      "name": "leads",
+      "enabled": true,
+      "forced": true
+    },
+    {
+      "schema": "public",
+      "name": "opportunity_items",
+      "enabled": true,
+      "forced": true
+    },
+    {
+      "schema": "public",
+      "name": "organizations",
+      "enabled": true,
+      "forced": true
+    },
+    {
+      "schema": "public",
+      "name": "planning_scenarios",
+      "enabled": true,
+      "forced": true
+    },
+    {
+      "schema": "public",
+      "name": "products",
+      "enabled": true,
+      "forced": true
+    },
+    {
+      "schema": "public",
+      "name": "profiles",
+      "enabled": true,
+      "forced": false
+    },
+    {
+      "schema": "public",
+      "name": "proposal_links",
+      "enabled": true,
+      "forced": true
+    },
+    {
+      "schema": "public",
+      "name": "proposal_number_counters",
+      "enabled": true,
+      "forced": true
+    },
+    {
+      "schema": "public",
+      "name": "proposal_signatures",
+      "enabled": true,
+      "forced": true
+    },
+    {
+      "schema": "public",
+      "name": "proposal_versions",
+      "enabled": true,
+      "forced": true
+    },
+    {
+      "schema": "public",
+      "name": "proposals",
+      "enabled": true,
+      "forced": true
+    },
+    {
+      "schema": "public",
+      "name": "rate_limit_counters",
+      "enabled": true,
+      "forced": true
+    },
+    {
+      "schema": "public",
+      "name": "sales_order_installments",
+      "enabled": true,
+      "forced": true
+    },
+    {
+      "schema": "public",
+      "name": "sales_order_items",
+      "enabled": true,
+      "forced": true
+    },
+    {
+      "schema": "public",
+      "name": "sales_orders",
+      "enabled": true,
+      "forced": true
+    },
+    {
+      "schema": "public",
+      "name": "seller_goals",
+      "enabled": true,
+      "forced": true
+    },
+    {
+      "schema": "public",
+      "name": "stored_files",
+      "enabled": true,
+      "forced": true
+    }
+  ],
+  "functions": [
+    {
+      "schema": "public",
+      "name": "account_has_won_sale",
+      "arguments": "uuid, uuid",
+      "owner": "crm_migrator"
+    },
+    {
+      "schema": "public",
+      "name": "resolve_actor",
+      "arguments": "text, uuid, text, boolean",
+      "owner": "crm_migrator"
+    },
+    {
+      "schema": "public",
+      "name": "transfer_account_seller",
+      "arguments": "uuid, uuid",
+      "owner": "crm_migrator"
+    }
+  ]
+}

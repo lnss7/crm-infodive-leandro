@@ -18,6 +18,7 @@
     "test": "vitest run",
     "db:generate": "drizzle-kit generate --config=drizzle.config.ts",
     "db:migrate": "drizzle-kit migrate --config=drizzle.config.ts",
+    "db:schema-compare": "tsx scripts/schema-compare.ts",
     "db:seed": "node db/seed/seed.ts"
   },
   "dependencies": {
