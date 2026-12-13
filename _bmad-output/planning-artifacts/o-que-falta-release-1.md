@@ -18,7 +18,9 @@ Na madrugada de 2026-12-12 para 13, o agente do Windows escreveu as specs da 11.
 | #420 | Apaga os 28 re-exports de `front/src/types/` e importa `@crm/back/contracts` direto. Fecha a 11.1. | mesclado |
 | #422 | Apaga o `crm-legacy-proposal-reconcile.py`, o teste dele, o `back/supabase/preflight/` e o passo Python do CI (11.4a). | mesclado |
 | #421 | Atualiza o `docs/OPERATIONS.md` para Railway e B2 (11.4c). Erros que sobraram foram corrigidos direto na branch em 2026-12-13. | mesclado |
-| #423 | Script `back/scripts/schema-compare.ts` (11.4b). | **aberto, pedindo correção** (seção 3.3) |
+| #423 | Script `back/scripts/schema-compare.ts` (11.4b). | mesclado depois das correções |
+| #424 | Apaga o `report-order-value-differences.mjs`. | mesclado |
+| #425 | O job `postgres-foundation` roda em qualquer mudança de `back/src/**` e `back/scripts/**`. | mesclado |
 
 Próximo passo: Entra (seção 5.4), depois a seção 9.
 
@@ -110,12 +112,9 @@ A restauração precisa ser testada ao menos uma vez antes da entrada em produç
 Dividida em três specs (`spec-11-4a`, `11-4b` e `11-4c` em `_bmad-output/implementation-artifacts/`):
 - **11.4a, limpeza do legado:** pronta (PR #422).
 - **11.4c, documentação:** o `docs/OPERATIONS.md` foi atualizado (PR #421 e correções diretas em 2026-12-13: Entra, senhas vazadas, papel do backup, limites, decisões). O `AGENTS.md` já não cita o Supabase. **Falta no `README.md`:** o "Rodando localmente" ainda não fala de Docker, migrations nem seed (a seção 8 deste documento tem o passo a passo).
-- **11.4b, comparação de schema:** PR #423 aberto. O script `back/scripts/schema-compare.ts` é só leitura e compara tabelas, colunas, tipos e nulidade do banco com o schema do Drizzle (NFR-8: esperado zero diferenças). Pedi três correções no PR:
-  1. mover o teste para `back/test/db/schema-compare.pg.test.ts`, porque fora de `test/db/` ele nunca roda com banco;
-  2. incluir `back/scripts/**` nos `paths` do job `postgres-foundation` (`.github/workflows/crm-commercial-transactions.yml`);
-  3. comparar também RLS e funções `SECURITY DEFINER`, ou registrar isso como passo seguinte.
+- **11.4b, comparação de schema:** pronta (PR #423). `npm --workspace=back run db:schema-compare` com `SCHEMA_COMPARE_URL` compara tabelas, colunas, tipos e nulidade com o schema do Drizzle, e RLS e funções `SECURITY DEFINER` com o snapshot `back/scripts/schema-compare-security.json`. **Toda migration que cria tabela ou muda RLS precisa regenerar esse snapshot** (`--security-snapshot` contra o banco local migrado); o teste `back/test/db/schema-compare.pg.test.ts` falha se esquecer. Esperado em produção: zero diferenças (NFR-8).
 
-**Ponto fraco do CI descoberto na revisão:** o job `postgres-foundation`, o único que testa com Postgres, só roda quando o PR mexe nos arquivos da lista `paths` e só roda `back/test/db/`. Um PR que mexe só num service (ex.: `OrderService`) ou em `back/scripts` não roda nenhum teste com banco. A branch também não tem proteção: nenhum check é obrigatório. Vale ampliar os `paths` num PR de CI próprio.
+O job `postgres-foundation` agora roda em qualquer mudança do back (PR #425).
 
 ### 3.4 Formulário de pedido dos outros distribuidores
 
@@ -123,7 +122,6 @@ Só existe o da Ingram (8.4). Os outros esperam o dono mandar cada modelo. Está
 
 ### 3.5 Limpeza e manutenção que não têm história
 
-- **`back/scripts/report-order-value-differences.mjs` é obsoleto.** É o relatório da 6.8 que compara o total dos Pedidos antigos com a regra nova. Como o banco novo nasce limpo, não tem uso; pode ser apagado. O `crm-legacy-proposal-reconcile.py` e o `back/supabase/preflight/` já saíram no PR #422.
 - **Manutenção periódica do banco:** ninguém agendou a limpeza de `idempotency_keys` e `rate_limit_counters`. Ela precisa rodar ao menos a cada hora como `crm_ops`; os dois `DELETE` estão no `docs/OPERATIONS.md`, história 3.5. Pode morar no mesmo cron do backup (11.3).
 - **E2E autenticado quebrado:** `npm run test:e2e` (`test/e2e/run-authenticated-smoke.mjs`) faz login por formulário de e-mail e senha, mas o login por senha saiu na 4.1. Hoje não existe teste de ponta a ponta com login. Ou se cria um jeito seguro de login de teste só em ambiente local, ou o E2E sai. Decisão do dono.
 - **`backlog-release-2.md`** cita `back/supabase/migrations-archive/`, que saiu do repositório no PR #414 e está só no histórico do git (commit `f8bbfdf4`).
@@ -267,13 +265,12 @@ O repositório não tem `.gitattributes`. O arquivo `back/db/docker-init/01-boot
 1. **Configurar o ambiente local no Windows** (seção 8) e conferir que o app sobe e as migrations passam.
 2. **Entra** (seção 5.4). Nada foi feito ainda, e sem ele ninguém entra no sistema, nem localmente. É o primeiro bloqueio.
 3. **Revisão manual das telas** (seção 4), registrando o que estiver quebrado como PR de correção, um assunto por PR.
-4. **PR #423** (comparação de schema): o autor aplica as três correções da seção 3.3 e o orquestrador revisa.
-5. **Limpeza:** apagar o `report-order-value-differences.mjs`, decidir o E2E (seção 3.5) e ampliar os `paths` do `postgres-foundation`.
-6. **`bmad-ux`**, para gerar `DESIGN.md` e `EXPERIENCE.md`, e depois o **épico 12**, tela a tela.
-7. **11.3** (backup e cron de manutenção) e o resto da **11.4** (README).
-8. **Homologação ponta a ponta**, com o roteiro da seção 6, depois de trocar as senhas vazadas.
-9. **Produção**, com o mesmo roteiro, e depois desligar o Supabase.
-10. **Formulários dos outros distribuidores**, quando chegarem os modelos.
+4. **Decidir o E2E** (seção 3.5): decisão do dono.
+5. **`bmad-ux`**, para gerar `DESIGN.md` e `EXPERIENCE.md`, e depois o **épico 12**, tela a tela.
+6. **11.3** (backup e cron de manutenção) e o resto da **11.4** (README).
+7. **Homologação ponta a ponta**, com o roteiro da seção 6, depois de trocar as senhas vazadas.
+8. **Produção**, com o mesmo roteiro, e depois desligar o Supabase.
+9. **Formulários dos outros distribuidores**, quando chegarem os modelos.
 
 ## 10. O que este documento não conferiu
 

@@ -124,7 +124,7 @@ Só um humano faz isso, numa janela combinada:
 
 ## 5. Scripts de operador (`back/scripts/`)
 
-Hoje não há scripts de operador em `back/scripts/`. Todo script novo de correção de dados segue o NFR-9: planejar, aplicar, verificar e desfazer, em modo relatório por padrão.
+O único script em `back/scripts/` é o `schema-compare.ts` (história 11.4b), só leitura: `SCHEMA_COMPARE_URL=<url> npm --workspace=back run db:schema-compare` compara o banco com o schema do Drizzle e com o snapshot de RLS e funções `SECURITY DEFINER` (`schema-compare-security.json`). Saída 0 = igual, 1 = diferença, 2 = erro. Use depois de cada migration em homologação e produção; o esperado é zero diferenças (NFR-8). Migration que cria tabela ou muda RLS regenera o snapshot com `--security-snapshot` contra o banco local migrado. Todo script novo de correção de dados segue o NFR-9: planejar, aplicar, verificar e desfazer, em modo relatório por padrão.
 
 **Seed inicial (Story 11.2):** `npm run db:seed` (em `back/`) cria a Organização e os perfis (1 a 50, ao menos um Admin) sem `ms_oid`; o vínculo com a conta Microsoft acontece no primeiro login, por e-mail (`resolve_actor`). Informe `SEED_DATABASE_URL` (papel `crm_ops`) e `SEED_FILE` (JSON fora do repo, modelo em `back/db/seed/seed.example.json`, ou `*.local.json`, ignorado pelo git) ou `SEED_ORGANIZATION_NAME` + `SEED_USERS_JSON`. Host não local exige `SEED_ALLOW_REMOTE=true`. Rodar de novo não duplica nem altera perfis existentes.
 

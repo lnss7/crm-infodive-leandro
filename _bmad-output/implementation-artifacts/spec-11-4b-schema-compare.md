@@ -2,7 +2,7 @@
 title: 'Story 11.4 (b) — schema-compare: guardar o Postgres vivo contra o Drizzle'
 type: 'feature'
 created: '2026-12-12'
-status: 'in-review'
+status: 'done'
 route: 'bmad-build'
 review_loop_iteration: 0
 context:
