@@ -1,29 +1,20 @@
 # Operação e produção
 
-Informações que **não estão no código** e que alguém precisa saber antes de publicar uma release ou mexer no banco de produção. Os estados abaixo foram observados até 2026-12-06. Confirme no Supabase antes de agir; não confie neste arquivo como verdade atual.
+Informações que **não estão no código** e que alguém precisa saber antes de publicar uma release ou mexer no banco de produção. Confirme no Railway antes de agir; não confie neste arquivo como verdade atual.
 
 ## 1. Ambientes
 
-> **Desatualizado (2026-12-12):** as seções 1, 2, 4, 5, 6, 7 e 8 ainda descrevem o Supabase e módulos que saíram. O estado atual e o que falta estão em `_bmad-output/planning-artifacts/o-que-falta-release-1.md`; a reescrita deste arquivo é a história 11.4.
-
 | Ambiente | Onde | Observação |
 | --- | --- | --- |
-| Produção | Supabase `mpmhmjepmmpxbsmekldf` (PostgreSQL 17, plano Free) e Vercel, a partir da `main` | Sem PITR; não há backup comprovado |
-| Homologação | Supabase `crm-homologacao` | Ativo; não reutilize para testes destrutivos |
-| QA antigo | Supabase `lwpjiufsetnpjuoyline` (inativo), `jbswryivihaxcrhnzkpl` (pausado) | Não usar |
-| Testes automatizados | Supabase local / Postgres descartável no CI | Único lugar onde agentes podem aplicar migration |
+| Produção | Railway Postgres (`<a confirmar>`) e Vercel, a partir de `lnss7/clean-architecture-sync` | Desligado intencionalmente até a entrada em produção; senhas precisam ser rotacionadas antes do uso (ver §2) |
+| Homologação | Railway Postgres de homologação (`<a confirmar>`) | Desligado; migrations só até 0005 — atualize antes de usar |
+| Testes automatizados | Postgres descartável no CI | Único lugar onde agentes podem aplicar migration |
 
-## 2. Pendências críticas em produção
+## 2. Pendências antes da entrada em produção
 
-- [ ] **Rotacionar a `service_role` de produção.** A chave do projeto `mpmhmjepmmpxbsmekldf` ficou exposta em scripts públicos de março a dezembro de 2026. Em 2026-12-07 o histórico foi reescrito e a chave não está mais em nenhuma branch, mas as refs de Pull Request (`refs/pull/*`) do GitHub e possíveis cópias externas ainda a contêm. Ações:
-  - gerar uma chave nova no Supabase e desativar a antiga;
-  - atualizar `SUPABASE_SERVICE_ROLE_KEY` na Vercel;
-  - pedir ao suporte do GitHub que remova as refs de PR e as visualizações em cache.
-- [ ] **Confirmação de e-mail** precisa estar ativa no Auth de produção antes da migration de convites (seção 3).
-- [x] **Propostas duplicadas** (observado em 2026-11-30 no Supabase): não precisa de correção. O banco antigo só tem dados de teste e é descartado na entrada em produção, sem migração de dados (NFR-22). O `back/scripts/crm-legacy-proposal-reconcile.py` ficou obsoleto e não deve ser usado.
-- [ ] **Perfil ativo sem `organization_id`**: será negado pelo RLS; não houve backfill. Há também divergência entre `auth.users` e `profiles`.
-- [ ] **Avisos do Supabase Advisor**: proteção contra senhas vazadas desligada e funções `SECURITY DEFINER` a revisar.
-- [ ] **Revogação de escrita direta (DML)** nas tabelas comerciais: antes de aplicar, levante integrações externas ou scripts antigos que escrevem direto nas tabelas, porque eles vão parar de funcionar.
+- [ ] **Senhas do Railway Postgres:** as senhas dos papéis do banco (`crm_app`, `crm_migrator`, `crm_ops`, `crm_backup`) precisam ser rotacionadas antes do primeiro uso; as geradas no provisionamento foram compartilhadas em chat.
+- [ ] **Microsoft Entra ID:** o app ainda não foi registrado no tenant da Infodive. Sem isso o login não funciona (ver §6).
+- [ ] **Bucket Railway:** confirmar nome, região e credenciais do bucket de armazenamento (`S3_*`) antes de habilitar o app.
 
 ## 3. Estado das migrations
 
@@ -62,9 +53,9 @@ O helper `enforceLoginRateLimit` está pronto para a história 4.1, antes do log
 
 > **História 13.9 — Cancelar venda:** `0053_sale_cancellation_permissions` libera para `crm_app` o UPDATE nas colunas de cancelamento de `deals` e `sales_orders` e na configuração `organizations.allow_sale_cancellation`. O RLS mantém o escopo por Organização. Gatilhos invoker exigem Admin ativo da própria Organização e a opção ligada para gravar o cancelamento. O serviço valida os pagamentos e grava o cancelamento da venda, dos Pedidos e a auditoria na mesma transação. Agentes só aplicam a migration em Postgres local ou descartável do CI.
 
-O repositório **não bate 1:1** com o histórico do banco de produção. Havia 72 SQLs no repo contra 55 versões registradas. As migrations históricas que faltam **não podem** ser reaplicadas em massa. Nunca rode `supabase db push`, `db reset` nem replay do diretório inteiro contra produção.
+O repositório **não bate 1:1** com o histórico do banco de produção Supabase legado. Havia 72 SQLs no repo contra 55 versões registradas. Essas migrations legadas são arquivos de referência histórica; nunca as reaplique nem use `supabase db push` contra nenhum ambiente.
 
-Para verificar: `supabase migration list --linked` ou `select version from supabase_migrations.schema_migrations order by 1`.
+Para verificar o estado do banco novo (Railway): `SELECT * FROM __drizzle_migrations ORDER BY created_at`.
 
 | Migration | Último estado conhecido |
 | --- | --- |
@@ -125,24 +116,15 @@ Para verificar: `supabase migration list --linked` ou `select version from supab
 
 Só um humano faz isso, numa janela combinada:
 
-1. Backup: `supabase db dump`. Ele não inclui `auth` nem `storage`, e não há PITR no plano atual.
+1. Backup: `pg_dump` usando `DATABASE_URL_MIGRATOR` (papel `crm_migrator`). Inclui o schema `auth` do Better Auth e as tabelas de negócio; os objetos do bucket ficam no Backblaze B2 (§3.2 de `o-que-falta-release-1.md`).
 2. Pause quem escreve: integrações e os scripts de operador da seção 5. Para a migration de convites, pause também a emissão e o resgate de convites.
-3. Preflight, que só lê:
-   - `back/supabase/preflight/commercial_transactions.sql` (metadados; precisa retornar `READY_FOR_REHEARSAL`);
-   - `back/supabase/preflight/commercial_data_review.sql` (contagens).
-4. Aplique **somente** a migration da vez.
-5. Confira o histórico (`schema_migrations`), os grants e o RLS. Só depois publique o código.
-6. Saúde: `/api/health`, autenticado como admin, deve responder `200` (sem sessão: `401`/`403`; dependência fora: `503`). Abrir `/login` não prova nada. Logs da Vercel: filtre por `crm.api`.
+3. Aplique **somente** a migration da vez com `DATABASE_URL_MIGRATOR`.
+4. Confira o histórico (`SELECT * FROM __drizzle_migrations ORDER BY created_at`), os grants e o RLS. Só depois publique o código.
+5. Saúde: `/api/health`, autenticado como admin, deve responder `200` (sem sessão: `401`/`403`; dependência fora: `503`). Abrir `/login` não prova nada. Logs da Vercel: filtre por `crm.api`.
 
 ## 5. Scripts de operador (`back/scripts/`)
 
-Todos rodam em **modo relatório** por padrão. Para escrever, é preciso `--apply` **e** `<PREFIXO>_ALLOW_APPLY=true`, além de `SUPABASE_SERVICE_ROLE_KEY` injetada, `<PREFIXO>_TARGET_URL` idêntica a `NEXT_PUBLIC_SUPABASE_URL`, `<PREFIXO>_ORG` (UUID da organização) e `<PREFIXO>_ACTOR` (UUID de um admin/manager ativo). Opcionalmente, `<PREFIXO>_LIMIT` (de 1 a 100, padrão 25).
-
-| Script | Prefixo | Função |
-| --- | --- | --- |
-| `crm-scheduled-automations.mjs` | `CRM_AUTOMATION_` | Automações diárias: rodam depois do horário configurado (America/Sao_Paulo), sem backfill, com um recibo por regra/deal/dia |
-| `crm-service-desk-escalations.mjs` | `CRM_SD_ESCALATION_` (+ `_RECIPIENT`) | Escalonamento de SLA vencido para gestor |
-| `crm-legacy-proposal-reconcile.py` | `CRM_LEGACY_REPAIR_` | **Obsoleto, não usar.** Corrigia as propostas duplicadas do banco antigo do Supabase, que é descartado sem migração de dados (NFR-22). Pode ser apagado com o teste `back/test/test_legacy_proposal_reconcile.py` |
+Todos rodam em **modo relatório** por padrão. Para escrever, é preciso `--apply` **e** `<PREFIXO>_ALLOW_APPLY=true`, além de `DATABASE_URL` do ambiente-alvo, `<PREFIXO>_ORG` (UUID da organização) e `<PREFIXO>_ACTOR` (UUID de um admin/manager ativo). Opcionalmente, `<PREFIXO>_LIMIT` (de 1 a 100, padrão 25).
 
 **Seed inicial (Story 11.2):** `npm run db:seed` (em `back/`) cria a Organização e os perfis (1 a 50, ao menos um Admin) sem `ms_oid`; o vínculo com a conta Microsoft acontece no primeiro login, por e-mail (`resolve_actor`). Informe `SEED_DATABASE_URL` (papel `crm_ops`) e `SEED_FILE` (JSON fora do repo, modelo em `back/db/seed/seed.example.json`, ou `*.local.json`, ignorado pelo git) ou `SEED_ORGANIZATION_NAME` + `SEED_USERS_JSON`. Host não local exige `SEED_ALLOW_REMOTE=true`. Rodar de novo não duplica nem altera perfis existentes.
 
@@ -156,8 +138,15 @@ Todos rodam em **modo relatório** por padrão. Para escrever, é preciso `--app
 
 - **Vercel (produção):** as variáveis de `.env.example`. Sem `SESSION_SECRET` o middleware responde 500. `NEXT_PUBLIC_SITE_URL` precisa ser a origem real. IA externa só funciona com `GEMINI_API_KEY`, `CRM_GEMINI_MODEL` e a respectiva flag `CRM_ALLOW_EXTERNAL_*=true`; todas estão desligadas por padrão.
 - **Microsoft Entra (login e e-mail):** um app só, com `MS_TENANT_ID`, `MS_CLIENT_ID` e `MS_CLIENT_SECRET` e a URL de retorno `<BETTER_AUTH_URL>/api/auth/callback/microsoft`, usada pelo login e pela conexão do e-mail. O login pede só `openid profile email`. A conexão do e-mail (história 10.4) pede, quando o Usuário clica, as permissões delegadas `offline_access`, `Mail.Read` e `Mail.Send`; os tokens ficam criptografados com `BETTER_AUTH_SECRET` em `auth.account` (`provider_id = 'microsoft-mail'`), e trocar esse segredo obriga todos a reconectar. Desconectar apaga a linha; o consentimento é revogado pelo próprio Usuário em myapps.microsoft.com. O consentimento no tenant real ainda não foi validado. `AZURE_CLIENT_ID` e `AZURE_CLIENT_SECRET` não são mais lidas. A caixa (história 10.5) lê e envia pelo Graph via `POST /api/crm/mail`, que confere `Origin` em todas as operações; nada do conteúdo é gravado. O envio exige `Idempotency-Key` e, por isso, `CRM_REQUEST_HASH_SECRET`; um envio sem confirmação da Microsoft fica registrado como tal por 24h para a mesma chave não reenviar.
-- **Service Desk:** usa o mesmo Supabase do CRM e o bucket privado `documents`. Não tem Vercel nem chave próprios.
 - **GitHub:** o environment `crm-ui-qa` e as variáveis/secrets `CRM_B4_*` eram do workflow removido. Podem ser apagados nas configurações do repositório.
+- **Railway (banco e bucket):**
+  - `DATABASE_URL` — papel `crm_app` (leitura/escrita da aplicação)
+  - `DATABASE_URL_MIGRATOR` — papel `crm_migrator` (migrations, bootstrap)
+  - `DATABASE_URL_BACKUP` — papel `crm_backup` (backup agendado, só leitura)
+  - `DATABASE_URL_OPS` — papel `crm_ops` (manutenção humana, seed)
+  - `S3_ENDPOINT`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `S3_REGION` — bucket privado do Railway; `S3_FORCE_PATH_STYLE=false` em produção.
+- **Backblaze B2 (backup):**
+  - `B2_ENDPOINT`, `B2_BUCKET`, `B2_KEY_ID`, `B2_APP_KEY` — destino dos backups agendados (cron do Railway, história 11.3). O Railway Bucket não tem versionamento; o B2 é a única proteção contra exclusão acidental de arquivos. Retenção e restauração a configurar na história 11.3.
 
 ## 7. Limites que falham de forma segura
 
