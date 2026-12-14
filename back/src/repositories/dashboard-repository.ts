@@ -8,20 +8,18 @@ import { listOpportunities } from './opportunities-repository';
 
 export async function readDashboardCommercial(tx: ActorTransaction, actor: Actor, ownerId?: string) {
     const org = actor.organizationId;
-    const [deals, products, tasks] = await Promise.all([
-        listOpportunities(tx, { ownerId, activeOnly: true }),
-        tx.select({
-            id: opportunityItems.id, parentId: opportunityItems.parent_id, isOptional: opportunityItems.is_optional,
-            purchased: opportunityItems.purchased, dealId: opportunityItems.deal_id, productId: opportunityItems.product_id,
-            name: opportunityItems.name, quantity: opportunityItems.quantity, price: opportunityItems.unit_price, pricingModel: opportunityItems.pricing_model,
-            currency: opportunities.currency, exchangeRate: opportunityItems.exchange_rate,
-        }).from(opportunityItems).innerJoin(opportunities, and(eq(opportunityItems.deal_id, opportunities.id),
-            eq(opportunities.organization_id, org), eq(opportunities.stage, 'won'), isNull(opportunities.cancelled_at)))
-            .where(and(eq(opportunityItems.organization_id, org),
-                ownerId ? eq(opportunities.owner_id, ownerId) : undefined))
-            .orderBy(opportunityItems.position),
-        listActivities(tx, { upcoming: true, ownerId }),
-    ]);
+    const deals = await listOpportunities(tx, { ownerId, activeOnly: true });
+    const products = await tx.select({
+        id: opportunityItems.id, parentId: opportunityItems.parent_id, isOptional: opportunityItems.is_optional,
+        purchased: opportunityItems.purchased, dealId: opportunityItems.deal_id, productId: opportunityItems.product_id,
+        name: opportunityItems.name, quantity: opportunityItems.quantity, price: opportunityItems.unit_price, pricingModel: opportunityItems.pricing_model,
+        currency: opportunities.currency, exchangeRate: opportunityItems.exchange_rate,
+    }).from(opportunityItems).innerJoin(opportunities, and(eq(opportunityItems.deal_id, opportunities.id),
+        eq(opportunities.organization_id, org), eq(opportunities.stage, 'won'), isNull(opportunities.cancelled_at)))
+        .where(and(eq(opportunityItems.organization_id, org),
+            ownerId ? eq(opportunities.owner_id, ownerId) : undefined))
+        .orderBy(opportunityItems.position);
+    const tasks = await listActivities(tx, { upcoming: true, ownerId });
     return {
         deals: deals.map((deal) => ({
             id: deal.id, title: deal.title, company: deal.company, ownerId: deal.owner_id, owner: deal.owner_name ?? '',
@@ -44,17 +42,15 @@ export async function readDashboardOperations(tx: ActorTransaction, actor: Actor
     const org = actor.organizationId;
     const visibleDeal = and(eq(opportunities.id, salesOrders.deal_id), eq(opportunities.organization_id, org));
     const ownerFilter = ownerId ? eq(opportunities.owner_id, ownerId) : undefined;
-    const [orders, installments] = await Promise.all([
-        tx.select({ id: salesOrders.id, status: salesOrders.status, date: salesOrders.created_at, amount: salesOrders.total })
-            .from(salesOrders).leftJoin(opportunities, visibleDeal)
-            .where(and(eq(salesOrders.organization_id, org), isNull(salesOrders.cancelled_at), ownerFilter)).orderBy(salesOrders.id),
-        tx.select({ id: salesOrderInstallments.id, orderId: salesOrderInstallments.sales_order_id,
-            status: salesOrderInstallments.status, date: salesOrderInstallments.due_date, amount: salesOrderInstallments.amount })
-            .from(salesOrderInstallments).innerJoin(salesOrders, and(eq(salesOrders.id, salesOrderInstallments.sales_order_id),
-                eq(salesOrders.organization_id, org)))
-            .leftJoin(opportunities, visibleDeal)
-            .where(and(eq(salesOrderInstallments.organization_id, org), ownerFilter)).orderBy(salesOrderInstallments.id),
-    ]);
+    const orders = await tx.select({ id: salesOrders.id, status: salesOrders.status, date: salesOrders.created_at, amount: salesOrders.total })
+        .from(salesOrders).leftJoin(opportunities, visibleDeal)
+        .where(and(eq(salesOrders.organization_id, org), isNull(salesOrders.cancelled_at), ownerFilter)).orderBy(salesOrders.id);
+    const installments = await tx.select({ id: salesOrderInstallments.id, orderId: salesOrderInstallments.sales_order_id,
+        status: salesOrderInstallments.status, date: salesOrderInstallments.due_date, amount: salesOrderInstallments.amount })
+        .from(salesOrderInstallments).innerJoin(salesOrders, and(eq(salesOrders.id, salesOrderInstallments.sales_order_id),
+            eq(salesOrders.organization_id, org)))
+        .leftJoin(opportunities, visibleDeal)
+        .where(and(eq(salesOrderInstallments.organization_id, org), ownerFilter)).orderBy(salesOrderInstallments.id);
     // These two tables store amounts in BRL by contract.
     return {
         orders: orders.map(({ date, amount, ...row }) => ({ ...row, date: date.toISOString(),

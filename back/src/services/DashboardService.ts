@@ -27,10 +27,9 @@ export function createDashboardService(deps: {
         const ownerId = scope === "own" ? actor.userId : undefined;
         try {
             return await (deps.runWithActor ?? withActor)(actor, async (tx) => {
-                const [commercial, operations] = await Promise.all([
-                    scope === "orders" ? null : (deps.readCommercial ?? readDashboardCommercial)(tx, actor, ownerId),
-                    (deps.readOperations ?? readDashboardOperations)(tx, actor, ownerId),
-                ]);
+                const commercial = scope === "orders" ? null
+                    : await (deps.readCommercial ?? readDashboardCommercial)(tx, actor, ownerId);
+                const operations = await (deps.readOperations ?? readDashboardOperations)(tx, actor, ownerId);
                 const available = new Set(period.quarters);
                 for (const deal of commercial?.deals ?? []) {
                     const quarter = opportunityQuarter(deal);
@@ -73,10 +72,10 @@ export function createDashboardService(deps: {
             const ownerId = dealScope === "own" ? actor.userId : undefined;
             try {
                 return await (deps.runWithActor ?? withActor)(actor, async (tx) => {
-                    const [deals, customers] = await Promise.all([
-                        canSeeDeals ? (deps.searchDeals ?? searchOpportunitiesForGlobalSearch)(tx, actor, { term, ownerId }) : [],
-                        canSeeCustomers ? (deps.searchAccounts ?? searchAccountsForGlobalSearch)(tx, actor, term) : [],
-                    ]);
+                    const deals = canSeeDeals
+                        ? await (deps.searchDeals ?? searchOpportunitiesForGlobalSearch)(tx, actor, { term, ownerId }) : [];
+                    const customers = canSeeCustomers
+                        ? await (deps.searchAccounts ?? searchAccountsForGlobalSearch)(tx, actor, term) : [];
                     return { deals, customers };
                 });
             } catch (error) {

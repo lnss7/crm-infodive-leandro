@@ -160,12 +160,10 @@ function serializeAccountDocument(doc: AccountDocumentRow, file: StoredFileRow):
 }
 
 export async function listAccounts(tx: ActorTransaction): Promise<AccountRecord[]> {
-    const [accountRows, branchRows, contactRows, sellers] = await Promise.all([
-        tx.select().from(accounts).orderBy(asc(accounts.name), asc(accounts.id)),
-        tx.select().from(accountBranches).orderBy(asc(accountBranches.name), asc(accountBranches.id)),
-        tx.select().from(contacts).orderBy(asc(contacts.name), asc(contacts.id)),
-        tx.select({ id: profiles.id, name: profiles.name }).from(profiles),
-    ]);
+    const accountRows = await tx.select().from(accounts).orderBy(asc(accounts.name), asc(accounts.id));
+    const branchRows = await tx.select().from(accountBranches).orderBy(asc(accountBranches.name), asc(accountBranches.id));
+    const contactRows = await tx.select().from(contacts).orderBy(asc(contacts.name), asc(contacts.id));
+    const sellers = await tx.select({ id: profiles.id, name: profiles.name }).from(profiles);
 
     const branchesByAccount = new Map<string, AccountBranchRow[]>();
     for (const branch of branchRows) {

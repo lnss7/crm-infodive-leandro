@@ -21,14 +21,14 @@ export function listActivities(tx: ActorTransaction, options: { dealId?: string;
     return options.upcoming ? query.limit(10) : query;
 }
 
-export function listLinks(tx: ActorTransaction) {
-    return Promise.all([
-        tx.select({ id: leads.id, title: leads.company }).from(leads).where(eq(leads.organization_id, organization)).orderBy(leads.company, leads.id),
-        tx.select({ id: opportunities.id, title: opportunities.title }).from(opportunities)
-            .where(eq(opportunities.organization_id, organization)).orderBy(opportunities.title, opportunities.id),
-        tx.select({ id: accounts.id, title: accounts.name }).from(accounts)
-            .where(eq(accounts.organization_id, organization)).orderBy(accounts.name, accounts.id),
-    ]);
+export async function listLinks(tx: ActorTransaction) {
+    const leadLinks = await tx.select({ id: leads.id, title: leads.company }).from(leads).where(eq(leads.organization_id, organization)).orderBy(leads.company, leads.id);
+    const dealLinks = await tx.select({ id: opportunities.id, title: opportunities.title }).from(opportunities)
+        .where(eq(opportunities.organization_id, organization)).orderBy(opportunities.title, opportunities.id);
+    const accountLinks = await tx.select({ id: accounts.id, title: accounts.name }).from(accounts)
+        .where(eq(accounts.organization_id, organization)).orderBy(accounts.name, accounts.id);
+    const links: [typeof leadLinks, typeof dealLinks, typeof accountLinks] = [leadLinks, dealLinks, accountLinks];
+    return links;
 }
 
 export async function linkExists(tx: ActorTransaction, leadId: string | null, dealId: string | null, accountId: string | null) {
