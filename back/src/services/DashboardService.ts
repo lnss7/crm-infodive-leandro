@@ -3,7 +3,7 @@ import type { DashboardPeriod, DashboardWorkspace, GlobalSearchResult } from "..
 import { ActorUnavailableError, withActor, type Actor } from "../db/actor";
 import { summarizeDashboardCommercial, summarizeDashboardOperations } from "../domain/dashboard";
 import { renderDashboardCsv } from "../domain/dashboard-csv";
-import { businessQuarter, matchesOpportunityPeriod, opportunityQuarter } from "../domain/opportunity";
+import { businessQuarter, matchesOpportunityPeriod, OPPORTUNITY_STAGES, opportunityQuarter } from "../domain/opportunity";
 import { canAccessPermission, permissionScope } from "../domain/permission-matrix";
 import {
     readDashboardCommercial,
@@ -66,17 +66,27 @@ export function createDashboardService(deps: {
             const term = query.trim();
             if (term.length < 2 || term.length > 100) return { deals: [], customers: [] };
             const dealScope = permissionScope(actor.role, "deals:read");
-            const canSeeDeals = dealScope === "all" || dealScope === "own";
+            const canSeeDeals = dealScope === "all" || dealScope === "own" || dealScope === "won";
             const canSeeCustomers = canAccessPermission(actor, "clients:read", { organizationId: actor.organizationId });
             if (!canSeeDeals && !canSeeCustomers) throw new CrmApiError("CRM_FORBIDDEN");
             const ownerId = dealScope === "own" ? actor.userId : undefined;
             try {
                 return await (deps.runWithActor ?? withActor)(actor, async (tx) => {
                     const deals = canSeeDeals
-                        ? await (deps.searchDeals ?? searchOpportunitiesForGlobalSearch)(tx, actor, { term, ownerId }) : [];
+                        ? await (deps.searchDeals ?? searchOpportunitiesForGlobalSearch)(tx, actor, {
+                            term,
+                            ownerId,
+                            wonOnly: dealScope === "won",
+                        }) : [];
                     const customers = canSeeCustomers
                         ? await (deps.searchAccounts ?? searchAccountsForGlobalSearch)(tx, actor, term) : [];
-                    return { deals, customers };
+                    return {
+                        deals: deals.map((deal) => ({
+                            ...deal,
+                            stage_label: OPPORTUNITY_STAGES.find((stage) => stage.id === deal.stage)?.label ?? deal.stage,
+                        })),
+                        customers,
+                    };
                 });
             } catch (error) {
                 if (error instanceof ActorUnavailableError) throw new CrmApiError("CRM_UNAUTHENTICATED");

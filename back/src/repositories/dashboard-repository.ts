@@ -68,7 +68,7 @@ function likePattern(term: string): string {
 export async function searchOpportunitiesForGlobalSearch(
     tx: ActorTransaction,
     actor: Actor,
-    filter: { term: string; ownerId?: string },
+    filter: { term: string; ownerId?: string; wonOnly?: boolean },
 ) {
     const pattern = likePattern(filter.term);
     const rows = await tx.select({
@@ -77,7 +77,8 @@ export async function searchOpportunitiesForGlobalSearch(
     }).from(opportunities)
         .where(and(eq(opportunities.organization_id, actor.organizationId),
             or(ilike(opportunities.title, pattern), ilike(opportunities.company, pattern)),
-            filter.ownerId ? eq(opportunities.owner_id, filter.ownerId) : undefined))
+            filter.ownerId ? eq(opportunities.owner_id, filter.ownerId) : undefined,
+            filter.wonOnly ? eq(opportunities.stage, 'won') : undefined))
         .orderBy(desc(opportunities.created_at), desc(opportunities.id))
         .limit(5);
     return rows.map(({ value, ...row }) => ({ ...row, value_cents: numericToCents(value) }));

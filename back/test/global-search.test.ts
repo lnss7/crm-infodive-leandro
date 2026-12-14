@@ -4,6 +4,7 @@ import { createDashboardService } from '../src/services/DashboardService';
 
 const seller = { role: 'vendedor', userId: 'seller', organizationId: 'org' } as Actor;
 const admin = { role: 'admin', userId: 'admin-user', organizationId: 'org' } as Actor;
+const operations = { role: 'operacoes', userId: 'operations-user', organizationId: 'org' } as Actor;
 const tx = {} as ActorTransaction;
 const dealRow = { id: 'deal-1', title: 'Renovação sintética', company: 'Empresa sintética', stage: 'proposal' as const, value_cents: 500000 };
 const accountRow = { id: 'account-1', name: 'Conta sintética', segment: 'Geral', status: 'Ativo' };
@@ -37,9 +38,12 @@ describe('global search (Painel barra de comandos)', () => {
 
         const result = await service.searchGlobal(seller, '  renov  ');
 
-        expect(searchDeals).toHaveBeenCalledWith(tx, seller, { term: 'renov', ownerId: 'seller' });
+        expect(searchDeals).toHaveBeenCalledWith(tx, seller, { term: 'renov', ownerId: 'seller', wonOnly: false });
         expect(searchAccounts).toHaveBeenCalledWith(tx, seller, 'renov');
-        expect(result).toEqual({ deals: [dealRow], customers: [accountRow] });
+        expect(result).toEqual({
+            deals: [{ ...dealRow, stage_label: 'Proposta' }],
+            customers: [accountRow],
+        });
     });
 
     it('searches Negócios of the whole Organization for admin', async () => {
@@ -47,6 +51,15 @@ describe('global search (Painel barra de comandos)', () => {
 
         await service.searchGlobal(admin, 'sintética');
 
-        expect(searchDeals).toHaveBeenCalledWith(tx, admin, { term: 'sintética', ownerId: undefined });
+        expect(searchDeals).toHaveBeenCalledWith(tx, admin, { term: 'sintética', ownerId: undefined, wonOnly: false });
+    });
+
+    it('shows the funnel label and limits Operações to won Opportunities', async () => {
+        const { service, searchDeals } = setup();
+
+        const result = await service.searchGlobal(operations, 'Proteção');
+
+        expect(searchDeals).toHaveBeenCalledWith(tx, operations, { term: 'Proteção', ownerId: undefined, wonOnly: true });
+        expect(result.deals).toEqual([{ ...dealRow, stage_label: 'Proposta' }]);
     });
 });

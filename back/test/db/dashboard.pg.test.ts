@@ -83,6 +83,14 @@ describe.skipIf(!pgDsn)('unified dashboard with tenant and owner RLS', () => {
         });
     });
 
+    it('returns won Opportunities in global search for Operações within the organization', async () => {
+        const result = await service.searchGlobal(operations, 'Venda sintética');
+
+        expect(result.deals).toHaveLength(2);
+        expect(result.deals.map((deal) => deal.stage_label)).toEqual(['Ganho', 'Ganho']);
+        expect(result.deals.every((deal) => deal.stage === 'won')).toBe(true);
+    });
+
     it('exports each role’s records with the same tenant, owner, and period filters as the dashboard', async () => {
         async function csv(actor: Actor, quarters: string[]) {
             const api = createDashboardExportApi({ requestActor: async () => actor, service });

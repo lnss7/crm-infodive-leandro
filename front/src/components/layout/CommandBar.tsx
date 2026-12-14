@@ -172,7 +172,7 @@ export const CommandBar = ({ open, onOpenChange }: CommandBarProps) => {
                                                     <Briefcase className="command-icon text-primary" />
                                                     <div className="flex-1">
                                                         <div className="font-semibold">{deal.title}</div>
-                                                        <div className="text-metadata-ui text-muted-foreground">{deal.company} • {deal.stage}</div>
+                                                        <div className="text-metadata-ui text-muted-foreground">{deal.company} • {deal.stage_label}</div>
                                                     </div>
                                                 </Command.Item>
                                             ))}
