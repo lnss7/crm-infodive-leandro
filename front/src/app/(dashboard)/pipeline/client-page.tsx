@@ -188,7 +188,7 @@ function PipelineWorkspace({ proposalDealId }: { proposalDealId?: string }) {
             can('deals:close') && isOpen(deal.stage) && { label: 'Marcar como perdida', icon: XCircle, onAction: () => { setLossError(''); setLosing(deal); } },
             can('deals:create') && !isOpen(deal.stage) && { label: 'Clonar oportunidade', icon: Copy, onAction: () => void clone(deal) },
             canManageOrganization && saleCancellationOn && deal.stage === 'won' && !deal.cancelled_at && { label: 'Cancelar venda', icon: XCircle, destructive: true, onAction: () => { setCancelError(''); setCancelling(deal); } },
-            can('deals:delete') && isOpen(deal.stage) && { label: 'Excluir', destructive: true, icon: Trash2, onAction: () => void remove(deal) },
+            can('deals:delete') && isOpen(deal.stage) && !deal.has_links && { label: 'Excluir', destructive: true, icon: Trash2, onAction: () => void remove(deal) },
         ].filter((entry) => !!entry);
         return entries.length > 0
             ? <RowActionsMenu label={`Ações da oportunidade ${deal.title}`} actions={entries} disabled={mutating === deal.id} />

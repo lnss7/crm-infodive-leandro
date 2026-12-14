@@ -81,6 +81,17 @@ describe('CustomersClientPage new-DB loading and role-gated actions (Story 5.1)'
         expect(screen.queryByText('Nenhuma empresa encontrada')).not.toBeInTheDocument();
     });
 
+    it('keeps the Companies CSV disabled with the release 1 reason', () => {
+        mocks.permissions = ['clients:read'];
+        mocks.getAccounts.mockResolvedValueOnce([sampleAccount]);
+        render(<CustomersClientPage initialAccounts={[sampleAccount]} />);
+
+        expect(screen.getByRole('heading', { name: 'Empresas' })).toBeInTheDocument();
+        const csv = screen.getByRole('button', { name: /exportação CSV de Empresas indisponível/i });
+        expect(csv).toBeDisabled();
+        expect(csv).toHaveAttribute('title', 'A exportação de Empresas não existe na release 1');
+    });
+
     it('hides create and import actions for Operations while keeping accounts readable', async () => {
         mocks.permissions = ['clients:read', 'clients:view_all', 'clients:edit_billing'];
         mocks.getAccounts.mockResolvedValueOnce([sampleAccount]);

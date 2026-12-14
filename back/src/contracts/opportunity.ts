@@ -121,6 +121,7 @@ export interface OpportunityRecord {
     probability: number;
     value_cents: number;
     has_items: boolean;
+    has_links?: boolean;
     currency: 'BRL' | 'USD';
     is_new_client: boolean;
     expected_close_date: string | null;

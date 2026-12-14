@@ -74,7 +74,7 @@ export function createOpportunitiesService(deps: { runWithActor?: typeof withAct
             currency: row.currency, is_new_client: row.is_new_client, expected_close_date: row.expected_close_date, won_at: iso(row.won_at), lost_at: iso(row.lost_at),
             loss_reason: row.loss_reason, loss_notes: row.loss_notes, cancelled_at: iso(row.cancelled_at), cancel_reason: row.cancel_reason,
             stage_changed_at: new Date(row.stage_changed_at).toISOString(), ...opportunityStagnation(row.stage, new Date(row.stage_changed_at), now(), stagnationDays),
-            has_items: row.has_items, revision: row.revision, created_at: new Date(row.created_at).toISOString(), updated_at: new Date(row.updated_at).toISOString() };
+            has_items: row.has_items, has_links: row.has_links ?? row.has_items, revision: row.revision, created_at: new Date(row.created_at).toISOString(), updated_at: new Date(row.updated_at).toISOString() };
     }
     return {
         stages(actor: Actor) {
@@ -361,12 +361,14 @@ export function createOpportunitiesService(deps: { runWithActor?: typeof withAct
             });
         },
         async delete(actor: Actor, id: string, revision: number) {
-            requireActorPermission(actor, 'deals:delete', { organizationId: actor.organizationId, hasLinks: false });
             if (!z.uuid().safeParse(id).success || !z.number().int().positive().safeParse(revision).success) throw new CrmApiError('CRM_VALIDATION');
             return run(actor, async (tx) => {
                 const row = await opportunityRepository.lockOpportunity(tx, id);
                 if (!row) throw new CrmApiError('CRM_NOT_FOUND');
                 if (!isOpenOpportunity(row.stage) || row.revision !== revision) throw new CrmApiError('CRM_CONFLICT');
+                const hasLinks = await opportunityRepository.opportunityHasLinks(tx, id);
+                requireActorPermission(actor, 'deals:delete', { organizationId: row.organization_id, hasLinks: false });
+                if (hasLinks) throw new CrmApiError('CRM_CONFLICT', 'A oportunidade possui vínculos e não pode ser excluída.');
                 await releaseOpportunityActivities(tx, id);
                 if (!await opportunityRepository.deleteOpportunityRow(tx, row)) throw new CrmApiError('CRM_CONFLICT');
                 return { id };

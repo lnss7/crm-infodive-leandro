@@ -32,6 +32,7 @@ vi.mock('@/api-clients/seller-goals', () => ({
 vi.mock('sonner', () => ({ toast: { success: mocks.toastSuccess, error: mocks.toastError } }));
 
 import { GoalsTab } from '@/components/goals/tabs/GoalsTab';
+import { GoalsClientPage } from '@/app/(dashboard)/goals/client-page';
 
 const YEAR = new Date().getFullYear();
 const ANA = { id: '11111111-1111-4111-8111-111111111111', name: 'Ana Sintética' };
@@ -60,6 +61,22 @@ describe('GoalsTab on the new API (Story 9.5)', () => {
     afterEach(() => {
         cleanup();
         vi.unstubAllGlobals();
+    });
+
+    it('shows a single restricted state when none of the Goals tabs is allowed', () => {
+        mocks.permissions = [];
+        render(<GoalsClientPage />);
+        expect(screen.getByRole('alert')).toHaveTextContent('Acesso restrito');
+        expect(screen.queryByRole('tab')).not.toBeInTheDocument();
+    });
+
+    it('shows only the tabs allowed to a Seller', () => {
+        mocks.permissions = ['goals:read', 'campaigns:read'];
+        render(<GoalsClientPage />);
+        expect(screen.getByRole('tab', { name: 'Metas de Vendas' })).toBeInTheDocument();
+        expect(screen.getByRole('tab', { name: 'Gestão de Campanhas' })).toBeInTheDocument();
+        expect(screen.queryByRole('tab', { name: 'Regras de Comissão' })).not.toBeInTheDocument();
+        expect(screen.queryByRole('tab', { name: 'Planejamento Financeiro' })).not.toBeInTheDocument();
     });
 
     it('shows a Seller their own target, achieved amount and percentage read-only', async () => {

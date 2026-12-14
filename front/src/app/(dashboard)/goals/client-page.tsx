@@ -8,11 +8,30 @@ import { CampaignsTab } from '@/components/goals/tabs/CampaignsTab';
 import { PlanningTab } from '@/components/goals/tabs/PlanningTab';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { usePermissions } from '@/hooks/usePermissions';
 
 type GoalsTabValue = 'goals' | 'commissions' | 'campaigns' | 'planning';
 
 export function GoalsClientPage() {
-    const [activeTab, setActiveTab] = useState<GoalsTabValue>('goals');
+    const { can } = usePermissions();
+    const tabs: Array<{ value: GoalsTabValue; label: string; icon: typeof Target }> = [
+        ...(can('goals:read') ? [{ value: 'goals' as const, label: 'Metas de Vendas', icon: Target }] : []),
+        ...(can('commission_rules:read') ? [{ value: 'commissions' as const, label: 'Regras de Comissão', icon: Calculator }] : []),
+        ...(can('campaigns:read') ? [{ value: 'campaigns' as const, label: 'Gestão de Campanhas', icon: Megaphone }] : []),
+        ...(can('planning:read') ? [{ value: 'planning' as const, label: 'Planejamento Financeiro', icon: TrendingUp }] : []),
+    ];
+    const [activeTab, setActiveTab] = useState<GoalsTabValue>(tabs[0]?.value ?? 'goals');
+
+    if (tabs.length === 0) {
+        return (
+            <div className="ds-workspace-stack">
+                <PageHeader title="Metas e Comissões" description="Consulte metas e regras de comissionamento disponíveis para seu papel." />
+                <p role="alert" className="ds-type-body text-muted-foreground rounded-[var(--radius-panel)] border border-border bg-card p-4">
+                    Acesso restrito às informações de metas e comissões.
+                </p>
+            </div>
+        );
+    }
 
     return (
         <div className="ds-workspace-stack">
@@ -24,18 +43,11 @@ export function GoalsClientPage() {
             {/* Navigation Tabs */}
             <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as GoalsTabValue)} className="w-full">
                 <TabsList layout="workspace" aria-label="Seções de metas e comissões" className="mb-3">
-                    <TabsTrigger value="goals">
-                        <Target className="h-4 w-4" /> Metas de Vendas
-                    </TabsTrigger>
-                    <TabsTrigger value="commissions">
-                        <Calculator className="h-4 w-4" /> Regras de Comissão
-                    </TabsTrigger>
-                    <TabsTrigger value="campaigns">
-                        <Megaphone className="h-4 w-4" /> Gestão de Campanhas
-                    </TabsTrigger>
-                    <TabsTrigger value="planning">
-                        <TrendingUp className="h-4 w-4" /> Planejamento Financeiro
-                    </TabsTrigger>
+                    {tabs.map(({ value, label, icon: Icon }) => (
+                        <TabsTrigger key={value} value={value}>
+                            <Icon className="h-4 w-4" /> {label}
+                        </TabsTrigger>
+                    ))}
                 </TabsList>
 
                 {/* Content Area */}

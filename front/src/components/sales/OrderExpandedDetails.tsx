@@ -110,7 +110,7 @@ export function OrderExpandedDetails({
                         <DeliveryChecklistSection key={order.id} orderId={order.id} permissions={deliveryPermissions} />
                     )}
 
-                    {order.deal_id && (
+                    {order.deal_id && can('documents:write') && (
                         <div className="mt-4 border-t border-border pt-4">
                             <h4 className="text-metadata-ui font-bold ds-case-default tracking-normal text-muted-foreground flex items-center gap-2 mb-3">
                                 <FolderOpen className="w-4 h-4" /> Documentos / Notas Fiscais

@@ -37,7 +37,7 @@ const deal: OpportunityRecord = {
     id: '11111111-1111-4111-8111-111111111111', organization_id: '22222222-2222-4222-8222-222222222222',
     owner_id: '33333333-3333-4333-8333-333333333333', owner_name: 'Vendedor Sintético', account_id: null,
     title: 'Projeto Sintético', company: 'Empresa Sintética', description: '', stage: 'qualification', probability: 30,
-    has_items: false, value_cents: 123456, currency: 'BRL', is_new_client: false, expected_close_date: '2026-12-20', won_at: null, lost_at: null, loss_reason: null, loss_notes: '',
+    has_items: false, has_links: false, value_cents: 123456, currency: 'BRL', is_new_client: false, expected_close_date: '2026-12-20', won_at: null, lost_at: null, loss_reason: null, loss_notes: '',
     cancelled_at: null, cancel_reason: null,
     stage_changed_at: '2026-11-01T12:00:00Z', days_in_stage: 39, is_stagnant: true, revision: 1,
     created_at: '2026-11-01T12:00:00Z', updated_at: '2026-11-01T12:00:00Z',
@@ -205,6 +205,14 @@ describe('opportunities on the new database (Story 6.1)', () => {
         expect(mocks.create.mock.calls[0][0]).not.toHaveProperty('owner_id');
         expect(mocks.create.mock.calls[0][0]).not.toHaveProperty('probability');
         expect(screen.queryByRole('dialog')).toBeNull();
+    });
+    it('hides Excluir when the server reports Opportunity links', async () => {
+        const user = userEvent.setup();
+        mocks.permissions.add('deals:delete');
+        mocks.get.mockResolvedValue(snapshot([{ ...deal, has_links: true }]));
+        render(<PipelineClientPage />);
+        await user.click(await screen.findByRole('button', { name: 'Ações da oportunidade Projeto Sintético' }));
+        expect(screen.queryByRole('menuitem', { name: 'Excluir' })).toBeNull();
     });
     it('shows server conflict honestly and gives Operations a read-only screen', async () => {
         mocks.update.mockRejectedValue(new Error('Os dados foram alterados. Atualize e tente novamente.'));

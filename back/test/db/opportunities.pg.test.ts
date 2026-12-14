@@ -104,6 +104,29 @@ describe.skipIf(!pgDsn)('opportunities: strict API, RLS parity, revision, audit 
         // PostgreSQL 18 reports ON DELETE RESTRICT as restrict_violation.
         await expect(ops.query(`DELETE FROM accounts WHERE id=$1`, [account])).rejects.toMatchObject({ code: '23001' });
     });
+    it('refuses deletion when Activities, Proposals or Orders are linked', async () => {
+        const activityDeal = await create(seller);
+        await ops.query(`INSERT INTO activities (organization_id, owner_id, deal_id, title, type)
+            VALUES ($1,$2,$3,'Synthetic activity','task')`, [org, seller.userId, activityDeal.id]);
+        await expect(service.delete(admin, activityDeal.id, activityDeal.revision))
+            .rejects.toMatchObject({ code: 'CRM_CONFLICT', message: expect.stringContaining('vínculos') });
+
+        const proposalDeal = await create(seller);
+        await ops.query(`INSERT INTO proposals (organization_id, deal_id, number, created_by)
+            VALUES ($1,$2,$3,$4)`, [org, proposalDeal.id, `PROP-${randomUUID()}`, seller.userId]);
+        await expect(service.delete(admin, proposalDeal.id, proposalDeal.revision))
+            .rejects.toMatchObject({ code: 'CRM_CONFLICT', message: expect.stringContaining('vínculos') });
+
+        const orderDeal = await create(seller);
+        await ops.query(`INSERT INTO sales_orders (organization_id, deal_id, billing_entity, total, created_by, is_manual)
+            VALUES ($1,$2,'infodive','100.00',$3,true)`, [org, orderDeal.id, seller.userId]);
+        await expect(service.delete(admin, orderDeal.id, orderDeal.revision))
+            .rejects.toMatchObject({ code: 'CRM_CONFLICT', message: expect.stringContaining('vínculos') });
+
+        const cleanDeal = await create(seller);
+        await ops.query(`DELETE FROM activities WHERE organization_id=$1 AND deal_id=$2`, [org, cleanDeal.id]);
+        await expect(service.delete(admin, cleanDeal.id, cleanDeal.revision)).resolves.toEqual({ id: cleanDeal.id });
+    });
     describe('opportunity items', () => {
         const item: OpportunityItemInput = {
             name: 'Synthetic item', quantity: 2, cost_cents: 40_000, margin_bps: 2_000,
@@ -111,6 +134,15 @@ describe.skipIf(!pgDsn)('opportunities: strict API, RLS parity, revision, audit 
             is_optional: false, category: 'hardware', pricing_model: 'monthly', is_bid: false, is_usd: false, present_in_usd: false,
             usd_cost_cents: null, exchange_rate: null,
         };
+
+        it('reports and refuses deletion with a linked item', async () => {
+            const deal = await create(seller);
+            await service.mutateItems(seller, deal.id, { action: 'add', revision: deal.revision, item });
+            const listed = (await service.list(seller)).deals.find(row => row.id === deal.id);
+            expect(listed).toMatchObject({ has_items: true, has_links: true });
+            await expect(service.delete(admin, deal.id, 2))
+                .rejects.toMatchObject({ code: 'CRM_CONFLICT', message: expect.stringContaining('vínculos') });
+        });
 
         it('serializes item mutations by deal revision, audits price, and unlocks manual value when empty', async () => {
             const deal = await create(seller);

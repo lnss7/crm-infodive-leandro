@@ -177,7 +177,7 @@ export default function CustomersClientPage({ initialAccounts }: CustomersClient
     return (
         <WorkspaceFrame>
             <PageHeader
-                title="Minhas Empresas"
+                title="Empresas"
                 description="Base de empresas, filiais, parceiros e fornecedores."
             >
                 <div className="flex flex-wrap gap-2">
@@ -187,10 +187,19 @@ export default function CustomersClientPage({ initialAccounts }: CustomersClient
                             Importar Planilha
                         </Button>
                     )}
-                    <Button variant="outline" disabled aria-label="Exportação CSV indisponível">
+                    <Button
+                        variant="outline"
+                        disabled
+                        aria-label="Exportação CSV de Empresas indisponível: a exportação de Empresas não existe na release 1"
+                        title="A exportação de Empresas não existe na release 1"
+                        aria-describedby="customer-csv-unavailable"
+                    >
                         <Download />
                         CSV indisponível
                     </Button>
+                    <span id="customer-csv-unavailable" className="sr-only">
+                        A exportação de Empresas não existe na release 1.
+                    </span>
                     {canCreate && (
                         <Button size="lg" onClick={handleCreate}>
                             <Plus />

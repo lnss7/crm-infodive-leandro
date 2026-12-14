@@ -10,6 +10,9 @@ const api = vi.hoisted(() => ({ registerInstallmentPayment: vi.fn(), reverseInst
 const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
 vi.mock('@/api-clients/sales', () => api);
 vi.mock('sonner', () => ({ toast }));
+vi.mock('@/hooks/usePermissions', () => ({
+    usePermissions: () => ({ can: (permission: string) => permission === 'installments:edit' }),
+}));
 
 const installment = (change: Partial<OrderInstallmentRecord> = {}): OrderInstallmentRecord => ({
     id: 'inst-1', due_date: '2099-01-15', amount_cents: 33_334, received_cents: 10_000, balance_cents: 23_334,
@@ -122,6 +125,11 @@ describe('order details', () => {
         render(<table><tbody><OrderExpandedDetails order={order([installment()])} canEdit onReload={onReload} /></tbody></table>);
         fireEvent.click(screen.getByRole('button', { name: 'Registrar pagamento' }));
         expect(amountField().value).toBe('233,34');
+    });
+
+    it('does not offer document actions to a role without documents:write', () => {
+        render(<table><tbody><OrderExpandedDetails order={order([], { deal_id: 'deal-1' })} canEdit onReload={onReload} /></tbody></table>);
+        expect(screen.queryByText('Documentos / Notas Fiscais')).not.toBeInTheDocument();
     });
 });
 

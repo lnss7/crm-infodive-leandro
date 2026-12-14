@@ -1,12 +1,12 @@
 import { and, desc, eq, getTableColumns, inArray, isNull, sql } from 'drizzle-orm';
 import type { ActorTransaction } from '../db/actor';
-import { accounts, opportunities, opportunityItems, profiles, type OpportunityRow } from '../db/schema';
+import { accounts, activities, opportunities, opportunityItems, profiles, proposals, salesOrders, type OpportunityRow } from '../db/schema';
 import type { BillingType, OpportunityLossReason } from '../contracts/opportunity';
 import { OPEN_OPPORTUNITY_STAGES } from '../domain/opportunity';
 import { appendAuditEvent } from './audit-events-repository';
 
 const org = sql`NULLIF(current_setting('app.organization_id', true), '')::uuid`;
-export interface OpportunityWithOwner extends OpportunityRow { owner_name: string | null; has_items: boolean }
+export interface OpportunityWithOwner extends OpportunityRow { owner_name: string | null; has_items: boolean; has_links?: boolean }
 export type OpportunityValues = Pick<OpportunityRow, 'title' | 'company' | 'account_id' | 'description' | 'stage' | 'currency' | 'expected_close_date'> & { value_cents: number };
 function centsToNumeric(cents: number): string {
     return `${Math.floor(cents / 100)}.${String(cents % 100).padStart(2, '0')}`;
@@ -30,6 +30,10 @@ export async function listOpportunities(tx: ActorTransaction, scope: { ownerId?:
     return tx.select({ ...getTableColumns(opportunities), is_new_client: liveNewClient, owner_name: profiles.name,
         has_items: sql<boolean>`EXISTS (SELECT 1 FROM ${opportunityItems}
             WHERE ${opportunityItems.deal_id} = ${opportunities.id} AND ${opportunityItems.organization_id} = ${org})`,
+        has_links: sql<boolean>`EXISTS (SELECT 1 FROM ${opportunityItems} WHERE ${opportunityItems.deal_id} = ${opportunities.id} AND ${opportunityItems.organization_id} = ${org})
+            OR EXISTS (SELECT 1 FROM ${activities} WHERE ${activities.deal_id} = ${opportunities.id} AND ${activities.organization_id} = ${org})
+            OR EXISTS (SELECT 1 FROM ${proposals} WHERE ${proposals.deal_id} = ${opportunities.id} AND ${proposals.organization_id} = ${org})
+            OR EXISTS (SELECT 1 FROM ${salesOrders} WHERE ${salesOrders.deal_id} = ${opportunities.id} AND ${salesOrders.organization_id} = ${org})`,
     }).from(opportunities)
         .leftJoin(profiles, eq(opportunities.owner_id, profiles.id))
         .where(and(eq(opportunities.organization_id, org),
@@ -55,6 +59,19 @@ export async function opportunityHasItems(tx: ActorTransaction, id: string): Pro
     const [row] = await tx.select({ id: opportunityItems.id }).from(opportunityItems)
         .where(and(eq(opportunityItems.organization_id, org), eq(opportunityItems.deal_id, id))).limit(1);
     return Boolean(row);
+}
+export async function opportunityHasLinks(tx: ActorTransaction, id: string): Promise<boolean> {
+    const { rows: [row] } = await tx.execute<{ has_links: boolean }>(sql`
+        SELECT EXISTS (
+            SELECT 1 FROM ${opportunityItems} WHERE ${opportunityItems.deal_id} = ${id} AND ${opportunityItems.organization_id} = ${org}
+        ) OR EXISTS (
+            SELECT 1 FROM ${activities} WHERE ${activities.deal_id} = ${id} AND ${activities.organization_id} = ${org}
+        ) OR EXISTS (
+            SELECT 1 FROM ${proposals} WHERE ${proposals.deal_id} = ${id} AND ${proposals.organization_id} = ${org}
+        ) OR EXISTS (
+            SELECT 1 FROM ${salesOrders} WHERE ${salesOrders.deal_id} = ${id} AND ${salesOrders.organization_id} = ${org}
+        ) AS has_links`);
+    return Boolean(row?.has_links);
 }
 export async function lockOpportunity(tx: ActorTransaction, id: string) {
     const [row] = await tx.select().from(opportunities)
