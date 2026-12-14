@@ -29,10 +29,28 @@ const alertFields = [
 ] as const satisfies ReadonlyArray<readonly [keyof AlertThresholds, string]>;
 
 function editableFields(organization: Organization): OrganizationSettingsInput {
-    const { id, updated_at, ...fields } = organization;
-    void id;
-    void updated_at;
-    return fields;
+    return {
+        name: organization.name,
+        support_email: organization.support_email,
+        cnpj: organization.cnpj,
+        ie: organization.ie,
+        zip: organization.zip,
+        street: organization.street,
+        number: organization.number,
+        complement: organization.complement,
+        neighborhood: organization.neighborhood,
+        city: organization.city,
+        state: organization.state,
+        primary_color: organization.primary_color,
+        secondary_color: organization.secondary_color,
+        logo_file_id: organization.logo_file_id,
+        order_invoice_alert_days: organization.order_invoice_alert_days,
+        order_invoice_high_alert_days: organization.order_invoice_high_alert_days,
+        order_delivery_alert_days: organization.order_delivery_alert_days,
+        order_inactivity_alert_days: organization.order_inactivity_alert_days,
+        opportunity_stagnation_days: organization.opportunity_stagnation_days,
+        revision: organization.revision,
+    };
 }
 
 function errorMessage(error: unknown): string {

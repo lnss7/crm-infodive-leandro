@@ -205,6 +205,30 @@ describe.skipIf(!pgDsn)('organization settings, authorization and transactional 
         expect(await unauthenticated.json()).toMatchObject({ error: { code: 'CRM_UNAUTHENTICATED' } });
     });
 
+    it('updates identity over RPC without changing the independently saved cancellation setting', async () => {
+        const handler = createSettingsApi({ requireActor: async () => admin, organizationService: service });
+        const current = await service.getOrganization(admin);
+        const enabled = await handler(request('setSaleCancellation', [{ enabled: true }]));
+        expect(enabled.status).toBe(200);
+        const input = {
+            ...editable(current), name: 'Marca Sintética', support_email: 'marca@example.invalid',
+            primary_color: '#123456', secondary_color: '#654321',
+        };
+
+        const rejected = await handler(request('saveOrgSettings', [{ ...input, allow_sale_cancellation: false }]));
+        expect(rejected.status).toBe(400);
+        expect(await rejected.json()).toMatchObject({ ok: false, error: { code: 'CRM_VALIDATION' } });
+        expect(await service.getOrganization(admin)).toMatchObject({
+            name: current.name, revision: current.revision, allow_sale_cancellation: true,
+        });
+
+        const saved = await handler(request('saveOrgSettings', [input]));
+        expect(saved.status).toBe(200);
+        expect(await service.getOrganization(admin)).toMatchObject({
+            ...input, revision: current.revision + 1, allow_sale_cancellation: true,
+        });
+    });
+
     it.skipIf(!minioEndpoint)('persists a logo through real presigned PUT, HEAD confirmation and GET on local MinIO', async () => {
         if (!minioEndpoint || !['http:', 'https:'].includes(new URL(minioEndpoint).protocol)
             || !['127.0.0.1', 'localhost'].includes(new URL(minioEndpoint).hostname)) {
