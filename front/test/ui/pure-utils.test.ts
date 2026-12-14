@@ -87,6 +87,7 @@ describe('contracts/format', () => {
         expect(formatDate(null)).toBe('-');
         expect(formatDate('')).toBe('-');
         expect(formatDate('2026-06-15T12:00:00Z')).toBe('15/06/2026');
+        expect(formatDate('2026-06-15T02:00:00Z')).toBe('14/06/2026');
         expect(formatDate('2026-12-14')).toBe('14/12/2026');
         expect(formatDate('2026-12-14T23:30:00-03:00')).toBe('14/12/2026');
     });

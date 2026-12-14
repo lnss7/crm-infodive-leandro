@@ -18,7 +18,7 @@ const columns = ['Tipo', 'ID', 'Registro relacionado', 'Nome', 'Empresa', 'Respo
 function operationCells(type: string, row: DashboardOperationsRow, orderId: string) {
     const status = type === 'Pedido'
         ? (ORDER_STATUS_LABELS as Readonly<Record<string, string>>)[row.status] ?? row.status
-        : ({ pending: 'Pendente', partial: 'Parcial', paid: 'Pago' } as Readonly<Record<string, string>>)[row.status] ?? row.status;
+        : ({ pending: 'Pendente', partial: 'Parcial', paid: 'Paga' } as Readonly<Record<string, string>>)[row.status] ?? row.status;
     return [type, row.id, orderId, row.title ?? (type === 'Pedido' ? 'Pedido sem nome' : ''), row.company ?? '', '', status, businessDay(row.date),
         row.currency, amount.format(row.value_cents / 100), '', '', ''];
 }

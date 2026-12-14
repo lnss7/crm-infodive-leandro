@@ -42,11 +42,11 @@ export function parseCurrencyValue(value: string | number | undefined | null): n
 
 export function formatDate(dateStr: string | undefined | null): string {
     if (!dateStr) return '-';
-    const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(dateStr);
+    const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateStr);
     if (match) return `${match[3]}/${match[2]}/${match[1]}`;
     const date = new Date(dateStr);
     if (Number.isNaN(date.getTime())) return '-';
     return new Intl.DateTimeFormat('pt-BR', {
-        day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'UTC',
+        day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'America/Sao_Paulo',
     }).format(date);
 }

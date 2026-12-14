@@ -31,6 +31,8 @@ describe('dashboard CSV download', () => {
             installments: [
                 { id: 'part-1', orderId: 'order-1', date: '2026-12-14', status: 'pending', currency: 'BRL',
                     value_cents: 775_386, title: 'Proteção de Endpoints', company: 'Plenóxia Energia' },
+                { id: 'part-2', orderId: 'order-1', date: '2027-01-14', status: 'paid', currency: 'BRL',
+                    value_cents: 775_386, title: 'Proteção de Endpoints', company: 'Plenóxia Energia' },
             ],
         });
         const service = createDashboardService({
@@ -49,6 +51,10 @@ describe('dashboard CSV download', () => {
         expect(records.find(([type]) => type === 'Parcela')).toEqual([
             'Parcela', 'part-1', 'order-1', 'Proteção de Endpoints', 'Plenóxia Energia', '', 'Pendente',
             '2026-12-14', 'BRL', '7753,86', '', '', '',
+        ]);
+        expect(records.find(([, id]) => id === 'part-2')).toEqual([
+            'Parcela', 'part-2', 'order-1', 'Proteção de Endpoints', 'Plenóxia Energia', '', 'Paga',
+            '2027-01-14', 'BRL', '7753,86', '', '', '',
         ]);
     });
 
