@@ -29,7 +29,7 @@
 # - Dev moves story to 'review', then runs code-review (fresh context, different LLM recommended)
 # - Retrospective appends its action items to action_items; the status view surfaces open ones
 generated: 12-08-2026 12:00
-last_updated: 13-12-2026 12:00
+last_updated: 14-12-2026 12:00
 project: crm-infodive-leandro
 project_key: NOKEY
 tracking_system: file-system
@@ -156,3 +156,13 @@ development_status:
   13-13-checklist-de-entrega-por-tipo-de-venda: done
   13-14-atingimento-de-meta: done
   epic-13-retrospective: optional
+  epic-14: backlog
+  14-1-propostas-acessíveis-pelo-funil: backlog
+  14-2-venda-cancelada-fora-do-funil-e-de-vendas: backlog
+  14-3-salvar-a-identidade-da-organização: backlog
+  14-4-busca-global-correta: backlog
+  14-5-a-tela-só-mostra-o-que-o-papel-pode-usar: backlog
+  14-6-datas-números-e-textos-em-pt-br: backlog
+  14-7-feedback-de-carregamento-em-todo-o-front: backlog
+  14-8-consultas-rápidas-no-back: backlog
+  epic-14-retrospective: optional

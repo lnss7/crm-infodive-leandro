@@ -1416,3 +1416,94 @@ FR-26.
 - Cada Meta mostra o valor atingido e o percentual, somando vendas pela data de fechamento (regra da 6.8).
 - Venda cancelada não conta.
 - Vendedor vê o próprio; Admin vê todos.
+
+## Epic 14: Correções da revisão de telas e desempenho
+
+Origem: revisão das telas em 2026-12-14 com dados fictícios e os três papéis, e pedido do dono por feedback de carregamento e consultas mais rápidas (`sprint-change-proposal-2026-12-14.md`). Cada história corrige o achado com teste que falhava antes.
+
+### Story 14.1: Propostas acessíveis pelo funil
+
+FR-16, Story 7.1.
+
+**Acceptance Criteria:**
+
+- O menu da Oportunidade tem "Propostas": abre o editor para quem pode criar ou editar Proposta daquela Oportunidade, e a consulta só de leitura para quem só pode ler (Operações nas ganhas).
+- O aviso "Propostas e duplicação serão disponibilizados nas próximas atualizações" sai do funil.
+- "Voltar à oportunidade" no editor reabre a Oportunidade na aba Propostas.
+- Oportunidade sem Proposta mostra estado vazio, não erro.
+- A Proposta de Oportunidade em USD sai em BRL (decisão do dono, 2026-12-14) e mostra que os valores são estimados pelo câmbio informado na Oportunidade; a conversão final é do fornecedor no faturamento.
+
+### Story 14.2: Venda cancelada fora do funil e de Vendas
+
+FR-43, Story 13.9.
+
+**Acceptance Criteria:**
+
+- No funil, a Oportunidade com venda cancelada aparece marcada como "Cancelada" e não entra no total da coluna Ganho.
+- Em Vendas, o Pedido cancelado aparece como "Cancelado", fora dos totais de Pedidos ativos, sem ações de mudança de etapa.
+- O servidor recusa mudar a etapa, emitir NF ou registrar parcela de Pedido cancelado, com erro claro.
+- Painel, Funil, Vendas e Metas mostram os mesmos totais para o mesmo período.
+
+### Story 14.3: Salvar a identidade da Organização
+
+Story 4.5.
+
+**Acceptance Criteria:**
+
+- Salvar nome, e-mail, cores e logo funciona; o formulário envia só os campos da entrada de identidade.
+- A opção de cancelamento de venda continua salva só pela sua própria ação (FR-43).
+- Recarregar a tela mostra o que foi salvo.
+
+### Story 14.4: Busca global correta
+
+**Acceptance Criteria:**
+
+- A etapa da Oportunidade aparece em português, igual ao funil.
+- A busca encontra tudo que o papel pode ler, inclusive Oportunidades ganhas para Operações.
+- Nenhum resultado fora do que o papel pode ler (NFR-1, matriz FR-3).
+
+### Story 14.5: A tela só mostra o que o papel pode usar
+
+FR-3, NFR-12.
+
+**Acceptance Criteria:**
+
+- "Excluir" da Oportunidade só aparece sem vínculos (itens, Atividades, Propostas, Pedidos), e o servidor recusa a exclusão com vínculos.
+- Operações não vê ações de envio de documentos da Oportunidade no Pedido; vê só o que pode ler.
+- Abas de Metas sem permissão não aparecem; se nenhuma for permitida, uma mensagem única de acesso restrito.
+- O botão de CSV de Empresas continua visível e desabilitado, com o motivo no rótulo e na dica (decisão do dono, 2026-12-14).
+
+### Story 14.6: Datas, números e textos em pt-BR
+
+NFR-15.
+
+**Acceptance Criteria:**
+
+- Datas de vencimento aparecem em dd/mm/aaaa e no mesmo dia em todas as telas (sem deslocamento de fuso).
+- Números com vírgula decimal; valores em R$ e US$ não quebram linha no meio (também em 390 px).
+- Rótulos e textos acessíveis em português ("Fechar", "Pedido", "Sugestões", categoria do Produto) e concordância de número ("1 cidade", "1 ganha").
+- "Minhas Empresas" passa a "Empresas" (decisão do dono, 2026-12-14).
+- O CSV do Painel traz status em português e o nome da empresa e do Pedido preenchidos.
+- A Comissão "Elegível" diz o que falta para poder ser paga.
+
+### Story 14.7: Feedback de carregamento em todo o front
+
+NFR-23, NFR-12.
+
+**Acceptance Criteria:**
+
+- Toda tela e painel lateral mostra estado de carregamento enquanto busca dados, e estado de erro com "Tentar novamente" quando o servidor falha.
+- Todo botão que grava fica desabilitado e mostra progresso até a resposta; clique duplo não grava duas vezes.
+- Usa os componentes de `front/src/components/ui` (um componente compartilhado de carregamento, se faltar) e não piora `npm run lint:design-system`.
+
+### Story 14.8: Consultas rápidas no back
+
+NFR-23.
+
+**Acceptance Criteria:**
+
+- Um script local gera volume sintético (release 1 × 10) e mede o tempo de cada operação de leitura principal; a tabela antes/depois vai na descrição do PR.
+- Toda operação medida acima de 1 s (p95) é corrigida: índice por migration, fim de N+1, paginação ou consulta reescrita.
+- A busca global usa índice adequado (ex.: `pg_trgm`) se a medição mostrar que precisa.
+- Nenhuma mudança de resultado: os testes com Postgres continuam passando.
+

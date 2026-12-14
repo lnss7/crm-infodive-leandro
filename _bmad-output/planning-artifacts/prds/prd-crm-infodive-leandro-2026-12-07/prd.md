@@ -648,6 +648,7 @@ Nota: a estratégia de baseline e de aplicação em produção (sem reaplicar o 
 
 - **NFR-16: Backup.** Existe backup do banco de produção, restaurado com sucesso ao menos uma vez antes da entrada em produção. O backup é um `pg_dump` agendado mais a cópia dos arquivos, enviados ao Backblaze B2.
 - **NFR-17: Custo.** A arquitetura-alvo não adiciona serviço pago além dos já contratados (Vercel, Railway e Backblaze) sem aprovação do dono. A release 1 deixa de usar o Supabase.
+- **NFR-23: Desempenho e feedback de carregamento.** Com o volume esperado da release 1 multiplicado por 10 (dados sintéticos), as listas, o Painel e a busca global respondem em até 1 s no servidor (p95, Postgres local). Toda tela mostra um estado de carregamento enquanto busca dados, e todo botão que grava fica desabilitado e indica o progresso até o servidor responder. Erro do servidor aparece como erro (NFR-12), nunca como lista vazia. (Incluído em 2026-12-14, `sprint-change-proposal-2026-12-14.md`.)
 
 ### 5.5 Checklist de correção de más práticas
 
