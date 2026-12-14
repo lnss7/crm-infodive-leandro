@@ -211,5 +211,11 @@ export function buildProposalOutline(data: ProposalExportData): OutlineSection[]
         differentials: () => differentialsSection(data),
         custom_notes: () => notesSection(data),
     };
-    return data.activeSections.flatMap(id => builders[id]() ?? []);
+    const sections = data.activeSections.flatMap(id => builders[id]() ?? []);
+    if (data.exchangeRateNotice) {
+        const investment = sections.find(({ id }) => id === 'investment');
+        if (investment) investment.blocks.unshift(text(data.exchangeRateNotice));
+        else sections.push({ id: 'investment', title: 'Condições de câmbio', blocks: [text(data.exchangeRateNotice)] });
+    }
+    return sections;
 }

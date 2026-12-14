@@ -3,7 +3,7 @@ import JSZip from 'jszip';
 import { describe, expect, it, vi } from 'vitest';
 import { createProposalExportApi } from '../src/api/proposal-export';
 import { CrmApiError } from '../src/contracts/api-rpc';
-import type { ProposalDetail } from '../src/contracts/proposal-document';
+import { PROPOSAL_EXCHANGE_RATE_NOTICE, type ProposalDetail } from '../src/contracts/proposal-document';
 import type { Actor } from '../src/db/actor';
 import type { createProposalService } from '../src/services/ProposalService';
 import { fullProposalDetail, proposalDetail } from './fixtures/proposal';
@@ -80,6 +80,16 @@ describe('Proposal export on the server (Story 7.2)', () => {
         for (const hidden of ['QACONFIDENCIAL', 'QARESUMO', 'QAESPECIFICACAO', 'QADIFERENCIAL', 'QANOTAS']) {
             expect(text).not.toContain(squash(hidden));
         }
+    }, 60_000);
+
+    it.each(formats)('carries the exchange notice in %s even without the investment section', async (format) => {
+        const detail = fullProposalDetail();
+        detail.document.content.activeSections = ['cover'];
+        detail.document.exchange_rate_notice = PROPOSAL_EXCHANGE_RATE_NOTICE;
+        const response = await api(async () => detail).handle(request({ proposal_id: detail.id, format }));
+        expect(response.status).toBe(200);
+        const text = squash(await FORMATS[format].text(Buffer.from(await response.arrayBuffer())));
+        expect(text).toContain(squash(PROPOSAL_EXCHANGE_RATE_NOTICE));
     }, 60_000);
 
     it('refuses an unknown format or client content, and passes the permission error through', async () => {

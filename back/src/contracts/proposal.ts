@@ -62,6 +62,8 @@ export interface Proposal {
     };
 
     // Financials (often denormalized or computed)
+    currency?: 'BRL' | 'USD';
+    exchange_rate_notice?: string;
     subtotal: number;
     discount: number;
     discountPercentage?: number;

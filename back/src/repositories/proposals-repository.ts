@@ -1,3 +1,4 @@
+import { PROPOSAL_EXCHANGE_RATE_NOTICE } from '../contracts/proposal-document';
 import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm';
 import type { ProposalDocument, ProposalSigner, ProposalState, ProposalSummary, ProposalVersionSummary } from '../contracts/proposal-document';
 import type { ActorTransaction } from '../db/actor';
@@ -23,9 +24,10 @@ export function toSummary(proposal: ProposalRow, version: Pick<ProposalVersionRo
 }
 
 export function toDocument(number: string, row: ProposalVersionRow): ProposalDocument {
+    const { estimated_brl, ...content } = row.content;
     return {
         number, version: row.version, title: row.title, deal_title: row.deal_title, customer_name: row.customer_name,
-        content: row.content, items: row.items, distributors: row.distributors, brand: row.brand,
+        content, ...(estimated_brl ? { exchange_rate_notice: PROPOSAL_EXCHANGE_RATE_NOTICE } : {}), items: row.items, distributors: row.distributors, brand: row.brand,
         total_cents: numericToCents(row.total), currency: row.currency, created_at: new Date(row.created_at).toISOString(),
     };
 }
@@ -99,13 +101,13 @@ export async function insertProposal(tx: ActorTransaction, dealId: string, numbe
     return result.rows[0];
 }
 
-export type VersionValues = Omit<ProposalDocument, 'number' | 'created_at'>;
+export type VersionValues = Omit<ProposalDocument, 'number' | 'created_at' | 'exchange_rate_notice'> & { estimatedBrl: boolean };
 
 export async function insertVersion(tx: ActorTransaction, proposalId: string, values: VersionValues): Promise<void> {
     await tx.execute(sql`INSERT INTO ${proposalVersions}
         (proposal_id, version, title, deal_title, customer_name, content, items, distributors, brand, total, currency)
         VALUES (${proposalId}, ${values.version}, ${values.title}, ${values.deal_title}, ${values.customer_name},
-            ${JSON.stringify(values.content)}::jsonb, ${JSON.stringify(values.items)}::jsonb,
+            ${JSON.stringify({ ...values.content, ...(values.estimatedBrl ? { estimated_brl: true } : {}) })}::jsonb, ${JSON.stringify(values.items)}::jsonb,
             ${JSON.stringify(values.distributors)}::jsonb, ${JSON.stringify(values.brand)}::jsonb,
             ${centsToNumeric(values.total_cents)}::numeric, ${values.currency})`);
 }

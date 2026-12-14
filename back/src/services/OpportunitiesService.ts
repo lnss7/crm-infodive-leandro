@@ -20,7 +20,7 @@ import { findStoredFileById } from '../repositories/stored-files-repository';
 import { cancelOpportunitySchema, createOpportunitySchema, loseOpportunitySchema, opportunityPeriodSchema, updateOpportunitySchema, winOpportunitySchema, type WonOpportunity, type OpportunityRecord, type OpportunitySnapshot, type OpportunityStage } from '../contracts/opportunity';
 import { ActorUnavailableError, withActor, type Actor, type ActorTransaction } from '../db/actor';
 import { canTransitionOpportunity, cloneOpportunityValues, decimalInputToCents, isOpenOpportunity, matchesOpportunityPeriod, OPPORTUNITY_STAGES, opportunityProbability, opportunityStagnation, totalOpportunities } from '../domain/opportunity';
-import { permissionScope } from '../domain/permission-matrix';
+import { canAccessPermission, permissionScope } from '../domain/permission-matrix';
 import type { OpportunityRow } from '../db/schema';
 import { requireActorPermission } from '../lib/server-authorization';
 import { hasDatabaseErrorCode } from '../lib/database-error';
@@ -101,7 +101,13 @@ export function createOpportunitiesService(deps: { runWithActor?: typeof withAct
                 const commission = { by_opportunity: Object.fromEntries(commissions), ...totalPredictedCommission(deals.map((row) => ({
                     stage: row.stage, probability: row.probability, commissionCents: commissions.get(row.id) ?? 0,
                 }))) };
-                return { commission, deals, stages: OPPORTUNITY_STAGES, total_count: visible.length,
+                return { commission, deals: deals.map((deal) => {
+                    const target = { organizationId: deal.organization_id, ownerId: deal.owner_id, opportunityStatus: deal.stage };
+                    const readable = canAccessPermission(actor, 'proposals:read', target);
+                    const editable = isOpenOpportunity(deal.stage) && (
+                        canAccessPermission(actor, 'proposals:create', target) || canAccessPermission(actor, 'proposals:edit', target));
+                    return { ...deal, proposal_access: readable ? (editable ? 'editor' : 'read') : null };
+                }), stages: OPPORTUNITY_STAGES, total_count: visible.length,
                     open_totals: totalOpportunities(deals.filter((row) => isOpenOpportunity(row.stage))),
                     stage_counts: { qualification: count('qualification'), proposal: count('proposal'),
                         negotiation: count('negotiation'), won: count('won'), lost: count('lost') },

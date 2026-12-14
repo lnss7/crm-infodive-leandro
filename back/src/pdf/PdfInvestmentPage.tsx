@@ -26,6 +26,7 @@ interface PdfInvestmentPageProps {
     showBillingInfo: boolean;
     isPriceStudy: boolean;
     priceStudyValidity: string;
+    exchangeRateNotice?: string;
     distributors?: PdfDistributor[];
     billingOverrides?: Record<string, BillingOverride>;
     pdfColors: PdfColors;
@@ -38,6 +39,7 @@ export function PdfInvestmentPage({ brand,
     showBillingInfo,
     isPriceStudy,
     priceStudyValidity,
+    exchangeRateNotice,
     distributors = [],
     billingOverrides = {},
     pdfColors,
@@ -66,6 +68,7 @@ export function PdfInvestmentPage({ brand,
                 <View style={{ width: '50%', height: 6, backgroundColor: pdfColors.accent }} />
                 <View style={{ width: '50%', height: 6, backgroundColor: pdfColors.primary }} />
             </View>
+            {exchangeRateNotice && <Text style={{ marginBottom: 10 }}>{exchangeRateNotice}</Text>}
             {/* Main Content (Padding now handled by styles.page) */}
             <View>
                 {/* Header */}

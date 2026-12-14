@@ -151,7 +151,7 @@ export interface CommissionForecast {
 }
 export interface OpportunitySnapshot {
     commission: CommissionForecast;
-    deals: OpportunityRecord[];
+    deals: Array<OpportunityRecord & { proposal_access: 'editor' | 'read' | null }>;
     stages: readonly OpportunityStageDefinition[];
     /** Records the actor can see before search and period filters. */
     total_count: number;

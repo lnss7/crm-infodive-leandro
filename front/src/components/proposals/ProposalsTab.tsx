@@ -14,22 +14,24 @@ import { toast } from 'sonner';
 
 interface ProposalsTabProps {
     dealId: string;
-    onGenerate: () => void;
+    onGenerate?: () => void;
     onView: (proposal: Proposal) => void;
 }
 
 export function ProposalsTab({ dealId, onGenerate, onView }: ProposalsTabProps) {
     const [proposals, setProposals] = useState<Proposal[]>([]);
     const [isLoading, setIsLoading] = useState(true);
+    const [loadFailed, setLoadFailed] = useState(false);
     const [searchTerm, setSearchTerm] = useState('');
     const [statusFilter, setStatusFilter] = useState<string | null>(null);
 
     const loadProposals = useCallback(async () => {
         try {
             setIsLoading(true);
+            setLoadFailed(false);
             setProposals((await listProposals(dealId)).map(toProposalView));
         } catch {
-            toast.error('Erro ao carregar propostas.');
+            setLoadFailed(true);
         } finally {
             setIsLoading(false);
         }
@@ -81,12 +83,12 @@ export function ProposalsTab({ dealId, onGenerate, onView }: ProposalsTabProps) 
                     </h2>
                     <p className="text-body-ui text-muted-foreground mt-1">Gerencie e acompanhe o status das propostas.</p>
                 </div>
-                <Button
+                {onGenerate && <Button
                     onClick={onGenerate}
                     type="button"
                 >
                     <Plus className="h-4 w-4" /> Nova Proposta
-                </Button>
+                </Button>}
             </div>
 
             {/* Dashboard / Status Filters */}
@@ -129,11 +131,13 @@ export function ProposalsTab({ dealId, onGenerate, onView }: ProposalsTabProps) 
                     <div className="space-y-4">
                         {[1, 2, 3].map(i => <div key={i} className="h-32 w-full bg-muted rounded-[var(--radius-panel)] animate-pulse" />)}
                     </div>
+                ) : loadFailed ? (
+                    <p role="alert">Erro ao carregar propostas.</p>
                 ) : filteredProposals.length === 0 ? (
                     <PremiumEmptyState
                         icon={FileText}
                         title="Nenhuma proposta encontrada"
-                        description={proposals.length === 0 ? 'Use Nova Proposta para começar.' : 'Ajuste a busca ou os filtros de status para ver outras propostas.'}
+                        description={proposals.length === 0 ? (onGenerate ? 'Use Nova Proposta para começar.' : 'Esta oportunidade ainda não tem propostas.') : 'Ajuste a busca ou os filtros de status para ver outras propostas.'}
                         variant="compact"
                     />
                 ) : (

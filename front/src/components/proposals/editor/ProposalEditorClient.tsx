@@ -40,6 +40,7 @@ interface ProposalEditorClientProps {
     initialData?: ProposalEditorInitialData | null;
     /** The Proposal receiving new versions; null creates a new one. */
     proposal?: EditedProposal | null;
+    exchangeRateNotice?: string;
 }
 
 const CONFIG_TOGGLES = [
@@ -49,7 +50,7 @@ const CONFIG_TOGGLES = [
 
 const emptySubscribe = () => () => {};
 
-export function ProposalEditorClient({ deal, distributors = [], initialData, proposal = null }: ProposalEditorClientProps) {
+export function ProposalEditorClient({ deal, distributors = [], initialData, proposal = null, exchangeRateNotice }: ProposalEditorClientProps) {
     const router = useRouter();
     const isMounted = useSyncExternalStore(emptySubscribe, () => true, () => false);
 
@@ -202,6 +203,7 @@ export function ProposalEditorClient({ deal, distributors = [], initialData, pro
                     </Button>
                 </div>
             </header>
+            {exchangeRateNotice && <p className="px-3 py-2 ds-type-body text-muted-foreground">{exchangeRateNotice}</p>}
 
             <div className="flex-1 min-w-0 flex flex-col xl:flex-row xl:overflow-hidden">
                 <aside aria-label="Seções e configurações da proposta" className="w-full xl:w-60 border-b xl:border-b-0 xl:border-r border-border bg-card shrink-0 flex flex-col">

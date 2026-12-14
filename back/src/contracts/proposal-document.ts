@@ -73,6 +73,9 @@ export const proposalDistributorSchema = z.strictObject({
 /** The Organization identity frozen into each version (Story 4.5 contract). */
 export const proposalBrandSchema = organizationSettingsInputSchema.omit({ revision: true });
 
+export const PROPOSAL_EXCHANGE_RATE_NOTICE =
+    'Os valores em BRL são estimados pelo câmbio informado na oportunidade. O fornecedor fará a conversão final no faturamento.';
+
 /** Everything a rendering of one Proposal version needs. Exports and the public link read this. */
 export const proposalDocumentSchema = z.strictObject({
     number: z.string(),
@@ -86,6 +89,7 @@ export const proposalDocumentSchema = z.strictObject({
     brand: proposalBrandSchema,
     total_cents: z.number().int().nonnegative(),
     currency: z.enum(['BRL', 'USD']),
+    exchange_rate_notice: z.string().optional(),
     created_at: z.iso.datetime({ offset: true }),
 });
 
@@ -165,6 +169,7 @@ export interface ProposalDetail extends ProposalSummary {
 
 export interface ProposalEditorData {
     deal: { id: string; title: string; company: string; currency: 'BRL' | 'USD'; owner_name: string };
+    exchange_rate_notice?: string;
     items: ProposalItem[];
     distributors: ProposalDistributor[];
     brand: ProposalBrand;

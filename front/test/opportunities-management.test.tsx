@@ -2,11 +2,12 @@ import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { OpportunityRecord, OpportunityStageDefinition } from '@crm/back/contracts/opportunity';
+import PipelinePage from '@/app/(dashboard)/pipeline/page';
 import { PipelineClientPage } from '@/app/(dashboard)/pipeline/client-page';
 import { CommandBar } from '@/components/layout/CommandBar';
 import { PipelineSettings } from '@/components/settings/PipelineSettings';
 
-const mocks = vi.hoisted(() => ({ get: vi.fn(), stages: vi.fn(), create: vi.fn(), update: vi.fn(), remove: vi.fn(), lose: vi.fn(), win: vi.fn(), cancel: vi.fn(), organization: vi.fn(), evidence: vi.fn(), accounts: vi.fn(), items: vi.fn(), mutateItems: vi.fn(), proposals: vi.fn(),
+const mocks = vi.hoisted(() => ({ get: vi.fn(), stages: vi.fn(), create: vi.fn(), update: vi.fn(), remove: vi.fn(), lose: vi.fn(), win: vi.fn(), cancel: vi.fn(), organization: vi.fn(), evidence: vi.fn(), accounts: vi.fn(), items: vi.fn(), mutateItems: vi.fn(), proposals: vi.fn(), proposal: vi.fn(), push: vi.fn(), replace: vi.fn(),
     permissions: new Set<string>(['deals:read', 'deals:create', 'deals:edit']),
     drop: null as null | ((result: unknown) => void) }));
 vi.mock('@hello-pangea/dnd', async (importOriginal) => {
@@ -19,11 +20,11 @@ vi.mock('@hello-pangea/dnd', async (importOriginal) => {
 vi.mock('@/api-clients/opportunities', () => ({ getOpportunities: mocks.get, getOpportunityStages: mocks.stages,
     createOpportunity: mocks.create, updateOpportunity: mocks.update, deleteOpportunity: mocks.remove, loseOpportunity: mocks.lose, winOpportunity: mocks.win, cancelSale: mocks.cancel, uploadClosingEvidence: mocks.evidence,
     listOpportunityItems: mocks.items, mutateOpportunityItems: mocks.mutateItems }));
-vi.mock('@/api-clients/proposals', () => ({ listProposals: mocks.proposals }));
+vi.mock('@/api-clients/proposals', () => ({ listProposals: mocks.proposals, getProposal: mocks.proposal }));
 vi.mock('@/api-clients/settings', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/api-clients/settings')>()), getOrganization: mocks.organization }));
 vi.mock('@/api-clients/customers', () => ({ getAccounts: mocks.accounts }));
 vi.mock('@/api-clients/dashboard', () => ({ searchGlobal: vi.fn() }));
-vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }));
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push: mocks.push, replace: mocks.replace }) }));
 vi.mock('@/hooks/usePermissions', () => ({ usePermissions: () => ({ can: (permission: string) => mocks.permissions.has(permission) }) }));
 vi.mock('@/components/auth/PermissionGate', () => ({ PermissionGate: ({ permission, children }: { permission: string; children: React.ReactNode }) =>
     mocks.permissions.has(permission) ? <>{children}</> : null }));
@@ -42,7 +43,7 @@ const deal: OpportunityRecord = {
     created_at: '2026-11-01T12:00:00Z', updated_at: '2026-11-01T12:00:00Z',
 };
 const totals = [{ currency: 'BRL' as const, total_cents: 123456, weighted_cents: 37037 }];
-const snapshot = (deals: OpportunityRecord[]) => ({
+const snapshot = (deals: Array<OpportunityRecord & { proposal_access?: 'editor' | 'read' }>) => ({
     commission: { by_opportunity: { [deal.id]: 37920 }, projected_cents: 11376, won_cents: 56880 },
     deals, stages, total_count: deals.length, open_totals: totals,
     stage_counts: Object.fromEntries(stages.map(stage => [
@@ -59,6 +60,51 @@ describe('opportunities on the new database (Story 6.1)', () => {
         mocks.get.mockResolvedValue(snapshot([deal])); mocks.stages.mockResolvedValue(stages); mocks.accounts.mockResolvedValue([]);
         mocks.proposals.mockResolvedValue([]);
         mocks.organization.mockResolvedValue({ allow_sale_cancellation: false });
+    });
+    it('opens the editor from the opportunity menu and removes the obsolete notice', async () => {
+        const user = userEvent.setup();
+        mocks.get.mockResolvedValue(snapshot([{ ...deal, proposal_access: 'editor' }]));
+        render(<PipelineClientPage />);
+        await user.click(await screen.findByRole('button', { name: 'Ações da oportunidade Projeto Sintético' }));
+        await user.click(await screen.findByRole('menuitem', { name: 'Propostas' }));
+        expect(mocks.push).toHaveBeenCalledWith(`/pipeline/proposals/editor/${deal.id}`);
+        expect(screen.queryByText(/disponibilizados nas próximas atualizações/)).toBeNull();
+    });
+    it('reopens the opportunity on Propostas and shows its empty state for read-only access', async () => {
+        const user = userEvent.setup();
+        mocks.get.mockResolvedValue(snapshot([{ ...deal, stage: 'won', proposal_access: 'read' }]));
+        const board = render(<PipelineClientPage />);
+        await user.click(await screen.findByRole('button', { name: 'Ações da oportunidade Projeto Sintético' }));
+        await user.click(await screen.findByRole('menuitem', { name: 'Propostas' }));
+        expect(mocks.push).toHaveBeenCalledWith(`/pipeline?dealId=${deal.id}&tab=proposals`);
+        board.rerender(await PipelinePage({ searchParams: Promise.resolve({ dealId: deal.id, tab: 'proposals' }) }));
+        const dialog = within(await screen.findByRole('dialog', { name: /Projeto Sintético/ }));
+        expect(dialog.getByRole('heading', { name: 'Propostas' })).toBeInTheDocument();
+        expect(await dialog.findByText('Nenhuma proposta encontrada')).toBeInTheDocument();
+        expect(dialog.queryByRole('button', { name: 'Nova Proposta' })).toBeNull();
+        expect(mocks.proposals).toHaveBeenCalledWith(deal.id);
+    });
+    it('opens a saved proposal in consultation without edit or status controls', async () => {
+        const user = userEvent.setup();
+        const saved = { id: 'proposal-1', title: 'Proposta existente', status: 'draft', currency: 'BRL', total_cents: 131250,
+            deal_id: deal.id, number: 'PROP-2026-0001', current_version: 1, created_at: deal.created_at };
+        mocks.get.mockResolvedValue(snapshot([{ ...deal, stage: 'won', proposal_access: 'read' }]));
+        mocks.proposals.mockResolvedValue([saved]);
+        mocks.proposal.mockResolvedValue(saved);
+        render(<PipelineClientPage proposalDealId={deal.id} />);
+        await user.click(await screen.findByRole('button', { name: 'Abrir proposta Proposta existente' }));
+        const consultation = within(await screen.findByRole('dialog', { name: 'Proposta existente' }));
+        expect(consultation.getByRole('tab', { name: 'Financeiro' })).toBeInTheDocument();
+        expect(consultation.queryByRole('tab', { name: 'Ações' })).toBeNull();
+        expect(mocks.proposal).toHaveBeenCalledWith(saved.id);
+    });
+    it('shows a list failure as an error in the proposal tab', async () => {
+        mocks.get.mockResolvedValue(snapshot([{ ...deal, stage: 'won', proposal_access: 'read' }]));
+        mocks.proposals.mockRejectedValue(new Error('Falha de rede'));
+        render(<PipelineClientPage proposalDealId={deal.id} />);
+        const dialog = within(await screen.findByRole('dialog', { name: /Projeto Sintético/ }));
+        expect(await dialog.findByRole('alert')).toHaveTextContent('Erro ao carregar propostas.');
+        expect(dialog.queryByText('Nenhuma proposta encontrada')).toBeNull();
     });
     it('shows fixed stages, server totals and stagnation in board and list, and sends period filtering to the server', async () => {
         const user = userEvent.setup(); render(<PipelineClientPage />);

@@ -8,7 +8,7 @@ import { getProposal } from '@/api-clients/proposals';
 import type { Proposal } from '@crm/back/contracts/proposal';
 import { Button } from '@/components/ui/button';
 
-export function ProposalVersionHistory({ proposal }: { proposal: Proposal }) {
+export function ProposalVersionHistory({ proposal, canRestore = true }: { proposal: Proposal; canRestore?: boolean }) {
     const [versions, setVersions] = useState<ProposalVersionSummary[] | null>(null);
     const router = useRouter();
 
@@ -59,7 +59,7 @@ export function ProposalVersionHistory({ proposal }: { proposal: Proposal }) {
                                     {formatProposalDisplayCurrency(version.total_cents / 100, version.currency)}
                                 </p>
                             </div>
-                            {!isCurrent && proposal.status !== 'signed' && (
+                            {canRestore && !isCurrent && proposal.status !== 'signed' && (
                                 <div className="mt-2.5 pt-2.5 border-t border-border flex justify-end">
                                     <Button
                                         variant="outline"

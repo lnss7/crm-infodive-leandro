@@ -1,7 +1,7 @@
 import { RowActionsMenu } from '@/components/ui/row-actions-menu';
 import React from 'react';
 import { FileText, Calendar, Eye, CheckCircle2, TrendingUp, Send, AlertCircle, Clock } from 'lucide-react';
-import { formatCurrency } from '@crm/back/contracts/format';
+import { formatProposalDisplayCurrency } from '@crm/back/contracts/proposalDisplayValues';
 import type { Proposal } from '@crm/back/contracts/proposal';
 
 interface ProposalRowProps {
@@ -66,7 +66,7 @@ export function ProposalRow({ proposal, onView }: ProposalRowProps) {
                             Valor Total
                         </p>
                         <p className="text-section-title font-semibold text-foreground">
-                            {formatCurrency(proposal.total)}
+                            {formatProposalDisplayCurrency(proposal.total, proposal.currency ?? 'BRL')}
                         </p>
                     </div>
                     <RowActionsMenu label={`Ações da proposta ${proposal.title || proposal.number}`} actions={[

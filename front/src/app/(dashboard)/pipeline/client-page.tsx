@@ -1,13 +1,15 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { DragDropContext, Droppable, type DropResult } from '@hello-pangea/dnd';
-import { CalendarDays, ChevronDown, Coins, Copy, List, Loader2, Pencil, Plus, Sparkles, Trash2, TrendingUp, Trophy, XCircle } from 'lucide-react';
+import { CalendarDays, ChevronDown, Coins, Copy, FileText, List, Loader2, Pencil, Plus, Sparkles, Trash2, TrendingUp, Trophy, XCircle } from 'lucide-react';
 import { toast } from 'sonner';
 import type { OpenOpportunityStage, OpportunityLossReason, OpportunityRecord, OpportunitySnapshot, OpportunityStage, OpportunityTotals } from '@crm/back/contracts/opportunity';
 import { cancelSale, cloneOpportunity, deleteOpportunity, getOpportunities, loseOpportunity, updateOpportunity } from '@/api-clients/opportunities';
 import { getOrganization } from '@/api-clients/settings';
 import { usePermissions } from '@/hooks/usePermissions';
+import { OpportunityProposalsDialog } from '@/components/pipeline/OpportunityProposalsDialog';
 import { DealCard } from '@/components/pipeline/DealCard';
 import { DealFormModal } from '@/components/pipeline/DealFormModal';
 import { OpportunityItemsDialog } from '@/components/pipeline/OpportunityItemsDialog';
@@ -46,12 +48,13 @@ function formatTotals(totals: readonly OpportunityTotals[], field: 'total_cents'
     return totals.map((total) => formatCurrency(total[field] / 100, { compact: true, currency: total.currency })).join(' + ');
 }
 
-export function PipelineClientPage() {
+export function PipelineClientPage({ proposalDealId }: { proposalDealId?: string }) {
     const { can } = usePermissions();
-    return can('deals:read') ? <PipelineWorkspace /> : <p role="alert" className="ds-type-body text-destructive-readable">Sem permissão para visualizar oportunidades.</p>;
+    return can('deals:read') ? <PipelineWorkspace proposalDealId={proposalDealId} /> : <p role="alert" className="ds-type-body text-destructive-readable">Sem permissão para visualizar oportunidades.</p>;
 }
 
-function PipelineWorkspace() {
+function PipelineWorkspace({ proposalDealId }: { proposalDealId?: string }) {
+    const router = useRouter();
     const { can } = usePermissions();
     const [snapshot, setSnapshot] = useState<OpportunitySnapshot>(EMPTY);
     const [loading, setLoading] = useState(true);
@@ -173,9 +176,13 @@ function PipelineWorkspace() {
         void move(deal, stage as OpenOpportunityStage);
     };
 
-    const actions = (deal: OpportunityRecord) => {
+    const proposalDeal = snapshot.deals.find((deal) => deal.id === proposalDealId && deal.proposal_access);
+    const actions = (deal: OpportunitySnapshot['deals'][number]) => {
         const entries = [
             can('items:read') && { label: 'Itens', icon: List, onAction: () => setItemsDeal(deal) },
+            deal.proposal_access && { label: 'Propostas', icon: FileText, onAction: () => router.push(
+                deal.proposal_access === 'editor' ? `/pipeline/proposals/editor/${deal.id}` : `/pipeline?dealId=${deal.id}&tab=proposals`,
+            ) },
             canEdit && isOpen(deal.stage) && { label: 'Editar', icon: Pencil, onAction: () => edit(deal) },
             can('deals:close') && isOpen(deal.stage) && { label: 'Marcar como ganha', icon: Trophy, onAction: () => setWinning(deal) },
             can('deals:close') && isOpen(deal.stage) && { label: 'Marcar como perdida', icon: XCircle, onAction: () => { setLossError(''); setLosing(deal); } },
@@ -328,7 +335,11 @@ function PipelineWorkspace() {
                 </DragDropContext>
             )}
 
-            <p className="ds-type-metadata text-muted-foreground">Propostas e duplicação serão disponibilizados nas próximas atualizações.</p>
+            {proposalDeal && <OpportunityProposalsDialog key={proposalDeal.id} deal={proposalDeal}
+                onClose={() => router.replace('/pipeline', { scroll: false })} />}
+            {!loading && !error && proposalDealId && !proposalDeal && (
+                <p role="alert" className="ds-type-body text-destructive-readable">Propostas da oportunidade indisponíveis.</p>
+            )}
             {itemsDeal && <OpportunityItemsDialog key={itemsDeal.id} deal={itemsDeal}
                 editable={canEdit && isOpen(itemsDeal.stage)} onClose={() => setItemsDeal(null)} onSaved={refresh} />}
             <DealFormModal open={formOpen} onOpenChange={setFormOpen} deal={editing} stages={snapshot.stages} onSaved={refresh} />

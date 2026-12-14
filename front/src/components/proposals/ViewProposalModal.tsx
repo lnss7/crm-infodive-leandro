@@ -1,26 +1,24 @@
 import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
-import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import { ProposalProductsTable } from './ProposalProductsTable';
 import { ProposalVersionHistory } from './ProposalVersionHistory';
 import { ViewProposalActionsTab } from './ViewProposalActionsTab';
 import { downloadProposalExport } from '@/api-clients/proposals';
 import { ProposalBrandProvider } from './ProposalBrandContext';
-import { formatCurrency } from '@crm/back/contracts/analytics';
+import { formatProposalDisplayCurrency } from '@crm/back/contracts/proposalDisplayValues';
 import { PROPOSAL_STATUS } from '@crm/back/contracts/constants';
-import { ShieldCheck, Send, History, FileText, TrendingUp, User, Calendar } from 'lucide-react';
+import { ShieldCheck, Send, History, FileText, TrendingUp, User } from 'lucide-react';
 import type { Proposal } from '@crm/back/contracts/proposal';
-import type { Deal } from '@crm/back/contracts/deal';
 import type { ChangeProposalStatusInput, ProposalExportFormat } from '@crm/back/contracts/proposal-document';
 
 interface ViewProposalModalProps {
     proposal: Proposal;
     isOpen: boolean;
     onClose: () => void;
-    onDelete: (id: string) => void;
-    onUpdateStatus: (id: string, change: ChangeProposalStatusInput) => Promise<void>;
+    onUpdateStatus?: (id: string, change: ChangeProposalStatusInput) => Promise<void>;
 }
 
 function getProposalStatusInfo(status: string) {
@@ -54,6 +52,7 @@ export const ViewProposalModal: React.FC<ViewProposalModalProps> = ({
     };
 
     const handleSend = async () => {
+        if (!onUpdateStatus) return;
         try {
             await onUpdateStatus(proposal.id, { status: 'sent', revision: proposal.revision ?? 0 });
             toast.success(`Proposta ${proposal.number} liberada com sucesso!`);
@@ -66,18 +65,9 @@ export const ViewProposalModal: React.FC<ViewProposalModalProps> = ({
     const StatusIcon = statusInfo.icon;
     const aiSummary = proposal.content?.aiSummary;
 
-    const propRecord = proposal as unknown as Record<string, unknown>;
-    const pseudoDeal = {
-        id: proposal.deal_id || proposal.id,
-        title: (propRecord.dealTitle as string) || proposal.title,
-        company: proposal.company_name || (propRecord.company as string) || (propRecord.customer_name as string) || 'Cliente',
-        value: proposal.total,
-        stage: 'proposal',
-        deal_products: (propRecord.products_json as Array<Record<string, unknown>>) || proposal.products || proposal.content?.products || [],
-    } as unknown as Deal;
-
-    const productsList = pseudoDeal.deal_products;
-    const expirationDate = proposal.validUntil || (proposal.createdAt ? new Date(new Date(proposal.createdAt).getTime() + 15 * 24 * 60 * 60 * 1000).toLocaleDateString() : 'N/A');
+    const productsList = proposal.products_json ?? proposal.content?.products ?? [];
+    const company = proposal.company_name || proposal.customerName;
+    const currency = proposal.currency ?? 'BRL';
 
     if (!isOpen) return null;
 
@@ -100,18 +90,9 @@ export const ViewProposalModal: React.FC<ViewProposalModalProps> = ({
                                     <StatusIcon className="h-2.5 w-2.5" /> {statusInfo.label}
                                 </span>
                             </div>
-                            <div className="flex items-center gap-4 mt-2 text-metadata-ui font-bold ds-case-default tracking-normal text-muted-foreground">
-                                <span className="flex items-center gap-1.5 bg-background/50 px-2 py-1 rounded-[var(--radius-control)] border border-border/50">
-                                    <User className="h-3 w-3 text-primary" />
-                                    <span className="truncate max-w-[200px]">{pseudoDeal.company}</span>
-                                </span>
-                                <span className="flex items-center gap-1.5 bg-background/50 px-2 py-1 rounded-[var(--radius-control)] border border-border/50">
-                                    <Calendar className="h-3 w-3 text-success" />
-                                    Expira: {expirationDate}
-                                </span>
-                                <span className="hidden md:inline-block opacity-40">|</span>
-                                <span className="hidden md:inline-block opacity-60">Asset #{proposal.number}</span>
-                            </div>
+                            <DialogDescription className="mt-2">
+                                {company && `${company} · `}{proposal.number}
+                            </DialogDescription>
                         </div>
                     </div>
                 </div>
@@ -124,7 +105,7 @@ export const ViewProposalModal: React.FC<ViewProposalModalProps> = ({
                                 <TabsTrigger value="resume" className="min-w-[100px] gap-2"><FileText className="w-3.5 h-3.5" />Resumo</TabsTrigger>
                                 <TabsTrigger value="products" className="min-w-[100px] gap-2"><ShieldCheck className="w-3.5 h-3.5" />Produtos</TabsTrigger>
                                 <TabsTrigger value="financial" className="min-w-[100px] gap-2"><TrendingUp className="w-3.5 h-3.5" />Financeiro</TabsTrigger>
-                                <TabsTrigger value="actions" className="min-w-[100px] gap-2"><Send className="w-3.5 h-3.5" />Ações</TabsTrigger>
+                                {onUpdateStatus && <TabsTrigger value="actions" className="min-w-[100px] gap-2"><Send className="w-3.5 h-3.5" />Ações</TabsTrigger>}
                                 <TabsTrigger value="history" className="min-w-[100px] gap-2"><History className="w-3.5 h-3.5" />Histórico</TabsTrigger>
                             </TabsList>
                         </div>
@@ -172,7 +153,7 @@ export const ViewProposalModal: React.FC<ViewProposalModalProps> = ({
 
                             <TabsContent value="products" className="mt-0">
                                 <div className="bg-white rounded-[var(--radius-panel)] border border-border shadow-control-ui p-6 overflow-hidden min-h-[500px]">
-                                    <ProposalProductsTable productsList={productsList || []} />
+                                    <ProposalProductsTable productsList={productsList} />
                                 </div>
                             </TabsContent>
 
@@ -187,37 +168,17 @@ export const ViewProposalModal: React.FC<ViewProposalModalProps> = ({
                                             Resumo Financeiro
                                         </p>
 
-                                        <div className="space-y-4 relative z-10">
-                                            <div className="flex justify-between items-center pb-4 border-b border-white/20">
-                                                <span className="text-body-ui font-bold ds-case-default tracking-normal opacity-90">Subtotal Produtos</span>
-                                                <span className="text-section-title font-bold">{formatCurrency(proposal.subtotal)}</span>
-                                            </div>
-                                            <div className="pt-2">
-                                                <p className="text-metadata-ui font-semibold ds-case-default tracking-normal opacity-80 mb-2">Total Oportunidade</p>
-                                                <div className="flex justify-between items-baseline">
-                                                    <span className="text-page-title font-semibold tracking-normal">{formatCurrency(proposal.total)}</span>
-                                                    <span className="text-body-ui font-bold opacity-80 ds-case-default tracking-normal">BRL</span>
-                                                </div>
-                                            </div>
-                                        </div>
+                                        <p className="relative text-page-title font-semibold">
+                                            {formatProposalDisplayCurrency(proposal.total, currency)}
+                                        </p>
                                     </div>
-
-                                    <div className="bg-white p-6 rounded-[var(--radius-panel)] border border-border shadow-control-ui">
-                                        <h3 className="text-body-ui font-bold text-foreground ds-case-default tracking-normal mb-4">Quebra por Faturamento</h3>
-                                        <div className="space-y-4">
-                                            <div className="flex items-center justify-between">
-                                                <div className="flex items-center gap-3">
-                                                    <div className="w-2 h-2 rounded-full bg-primary" />
-                                                    <span className="text-body-ui font-medium">Faturamento Direto</span>
-                                                </div>
-                                                <span className="text-body-ui font-bold text-foreground">100%</span>
-                                            </div>
-                                        </div>
-                                    </div>
+                                    {proposal.exchange_rate_notice && (
+                                        <p className="ds-type-body text-muted-foreground">{proposal.exchange_rate_notice}</p>
+                                    )}
                                 </div>
                             </TabsContent>
 
-                            <TabsContent value="actions" className="mt-0">
+                            {onUpdateStatus && <TabsContent value="actions" className="mt-0">
                                 <ViewProposalActionsTab
                                     proposal={proposal}
                                     exporting={exporting}
@@ -227,11 +188,11 @@ export const ViewProposalModal: React.FC<ViewProposalModalProps> = ({
                                     onUpdateStatus={onUpdateStatus}
                                     getStatusInfo={getProposalStatusInfo}
                                 />
-                            </TabsContent>
+                            </TabsContent>}
 
                             <TabsContent value="history" className="mt-0">
                                 <div className="max-w-4xl mx-auto">
-                                    <ProposalVersionHistory proposal={proposal} />
+                                    <ProposalVersionHistory proposal={proposal} canRestore={Boolean(onUpdateStatus)} />
                                 </div>
                             </TabsContent>
                         </div>

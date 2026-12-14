@@ -10,6 +10,7 @@ export function toProposalExportData(document: ProposalDocument, logoSrc: string
     return {
         dealTitle: document.deal_title, companyName: document.customer_name, proposalNumber: document.number,
         products: document.items.map(item => toProposalProduct(item, document.distributors)),
+        exchangeRateNotice: document.exchange_rate_notice,
         activeSections: content.activeSections, editableTexts: content.editableTexts, config: content.config,
         aiSummary: content.aiSummary, objectives: content.objectives,
         simplifiedProductNames: content.simplifiedProductNames,

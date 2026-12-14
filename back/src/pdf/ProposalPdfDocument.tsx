@@ -1,5 +1,5 @@
 import React from 'react';
-import { Document } from '@react-pdf/renderer';
+import { Document, Page, Text } from '@react-pdf/renderer';
 import type { SectionId, EditableTexts, EditorConfig, ObjectiveItem } from '../contracts/proposal-editor';
 import type { DealProduct } from '../contracts/deal';
 import { PdfCoverPage } from './PdfCoverPage';
@@ -21,6 +21,7 @@ export interface ProposalPdfDocumentProps {
     companyName: string;
     products: Array<DealProduct | Record<string, unknown>>;
     proposalNumber?: string;
+    exchangeRateNotice?: string;
 
     // Editor state
     activeSections: SectionId[];
@@ -50,6 +51,7 @@ export function ProposalPdfDocument({
     companyName,
     products,
     proposalNumber,
+    exchangeRateNotice,
     activeSections,
     editableTexts,
     config,
@@ -129,6 +131,7 @@ export function ProposalPdfDocument({
                 simplifiedProductNames={simplifiedProductNames}
                 showBillingInfo={config.showBillingInfo}
                 isPriceStudy={config.isPriceStudy}
+                exchangeRateNotice={exchangeRateNotice}
                 priceStudyValidity={editableTexts.priceStudyValidity}
                 distributors={distributors}
                 billingOverrides={config.billingOverrides || {}}
@@ -161,6 +164,12 @@ export function ProposalPdfDocument({
                     {sectionComponents[sectionId]}
                 </React.Fragment>
             ))}
+            {exchangeRateNotice && !activeSections.includes('investment') && (
+                <Page size="A4" style={pdfStyles.page}>
+                    <Text style={pdfStyles.sectionTitle}>Condições de câmbio</Text>
+                    <Text>{exchangeRateNotice}</Text>
+                </Page>
+            )}
         </Document>
     );
 }

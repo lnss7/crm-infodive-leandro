@@ -72,7 +72,7 @@ export const proposalVersions = pgTable('proposal_versions', {
     title: text('title').notNull(),
     deal_title: text('deal_title').notNull(),
     customer_name: text('customer_name').notNull(),
-    content: jsonb('content').$type<ProposalContent>().notNull(),
+    content: jsonb('content').$type<ProposalContent & { estimated_brl?: boolean }>().notNull(),
     items: jsonb('items').$type<ProposalItem[]>().notNull(),
     distributors: jsonb('distributors').$type<ProposalDistributor[]>().notNull(),
     brand: jsonb('brand').$type<ProposalBrand>().notNull(),

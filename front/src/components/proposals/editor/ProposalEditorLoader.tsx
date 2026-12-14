@@ -59,6 +59,7 @@ export function ProposalEditorLoader({ dealId, proposalId, version }: ProposalEd
                 distributors={data.distributors.map((distributor) => ({ ...distributor, logo_url: null, account_contacts: [] }))}
                 initialData={data.content}
                 proposal={data.proposal}
+                exchangeRateNotice={data.exchange_rate_notice}
             />
         </ProposalBrandProvider>
     );

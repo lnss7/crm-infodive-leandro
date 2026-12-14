@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { CrmApiError } from '../contracts/api-rpc';
 import type { Permission } from '../contracts/auth';
 import {
-    changeProposalStatusSchema, proposalEditorArgsSchema, saveProposalSchema,
+    PROPOSAL_EXCHANGE_RATE_NOTICE, changeProposalStatusSchema, proposalEditorArgsSchema, saveProposalSchema,
     type ProposalBrand, type ProposalContent, type ProposalDetail, type ProposalDistributor,
     type ProposalEditorData, type ProposalItem, type ProposalSummary,
 } from '../contracts/proposal-document';
@@ -26,10 +26,11 @@ import { createFileStorageService } from './FileStorageService';
 
 const FROZEN_MESSAGE = 'Proposta assinada não pode ser alterada.';
 
-async function collectSources(tx: ActorTransaction, dealId: string) {
-    const records = await itemRepository.listItems(tx, dealId);
+async function collectSources(tx: ActorTransaction, deal: OpportunityRow) {
+    const records = await itemRepository.listItems(tx, deal.id);
     const catalog = new Map((await repository.catalogDetails(tx, [...new Set(records.flatMap(item => item.product_id ?? []))]))
         .map(product => [product.id, product]));
+    const estimatedBrl = deal.currency === 'USD';
     const items: ProposalItem[] = records.map((item) => {
         const product = item.product_id ? catalog.get(item.product_id) : undefined;
         return {
@@ -39,7 +40,7 @@ async function collectSources(tx: ActorTransaction, dealId: string) {
             manufacturer: product?.manufacturer ?? null, description: product?.description ?? '',
             show_sku_on_proposal: product?.show_sku_on_proposal ?? true,
             quantity: item.quantity, pricing_model: item.pricing_model, is_optional: item.is_optional, is_bid: item.is_bid,
-            is_usd: item.is_usd, present_in_usd: item.present_in_usd, exchange_rate: item.exchange_rate,
+            is_usd: item.is_usd, present_in_usd: !estimatedBrl && item.present_in_usd, exchange_rate: item.exchange_rate,
             unit_price_cents: item.unit_price_cents,
         };
     });
@@ -51,7 +52,7 @@ async function collectSources(tx: ActorTransaction, dealId: string) {
         }));
     const { id: _id, revision: _revision, updated_at: _updated, ...brand } = await findOrganization(tx);
     void _id; void _revision; void _updated;
-    return { records, items, distributors, brand: brand satisfies ProposalBrand };
+    return { records, items, distributors, estimatedBrl, brand: brand satisfies ProposalBrand };
 }
 
 type LogoUrl = (actor: Actor, fileId: string) => Promise<{ url: string; contentType: string }>;
@@ -143,12 +144,12 @@ export function createProposalService(deps: { runWithActor?: typeof withActor; n
     }
 
     async function addVersion(tx: ActorTransaction, deal: OpportunityRow, proposalId: string, version: number, content: ProposalContent) {
-        const sources = await collectSources(tx, deal.id);
+        const sources = await collectSources(tx, deal);
         const used = new Set(sources.items.map(item => item.distributor_id));
         await repository.insertVersion(tx, proposalId, {
             version, title: content.editableTexts.proposalTitle, deal_title: deal.title, customer_name: deal.company,
             content, items: sources.items, distributors: sources.distributors.filter(distributor => used.has(distributor.id)),
-            brand: sources.brand, total_cents: totalOpportunityItems(sources.records, deal.currency), currency: deal.currency,
+            brand: sources.brand, total_cents: totalOpportunityItems(sources.records, 'BRL'), currency: 'BRL', estimatedBrl: sources.estimatedBrl,
         });
     }
 
@@ -175,13 +176,14 @@ export function createProposalService(deps: { runWithActor?: typeof withActor; n
         },
 
         async editor(actor: Actor, input: unknown): Promise<ProposalEditorData> {
-            requireRole(actor, 'proposals:create');
             const parsed = proposalEditorArgsSchema.safeParse([input]);
             if (!parsed.success) throw new CrmApiError('CRM_VALIDATION');
             const [{ deal_id, proposal_id, version }] = parsed.data;
+            const permission = proposal_id ? 'proposals:edit' : 'proposals:create';
+            requireRole(actor, permission);
             const data = await run(actor, async (tx) => {
                 const deal = await readableDeal(actor, tx, deal_id);
-                authorize(actor, 'proposals:create', deal);
+                authorize(actor, permission, deal);
                 if (!isOpenOpportunity(deal.stage)) throw new CrmApiError('CRM_CONFLICT', 'A oportunidade está encerrada.');
                 const proposals = await repository.listProposals(tx, deal_id);
                 const editing = proposal_id ? proposals.find(proposal => proposal.id === proposal_id) : undefined;
@@ -190,12 +192,13 @@ export function createProposalService(deps: { runWithActor?: typeof withActor; n
                 const source = editing ?? proposals[0];
                 const row = source && await repository.findVersion(tx, source.id, editing && version ? version : source.current_version);
                 if (version && !row) throw new CrmApiError('CRM_NOT_FOUND', 'Versão da proposta não encontrada.');
-                const sources = await collectSources(tx, deal_id);
+                const sources = await collectSources(tx, deal);
                 return {
                     deal: { id: deal.id, title: deal.title, company: deal.company, currency: deal.currency,
                         owner_name: await opportunityRepository.opportunityOwnerName(tx, deal.owner_id) },
                     items: sources.items, distributors: sources.distributors, brand: sources.brand,
-                    proposal: editing ?? null, content: row?.content ?? null,
+                    proposal: editing ?? null, content: source && row ? repository.toDocument(source.number, row).content : null,
+                    ...(sources.estimatedBrl ? { exchange_rate_notice: PROPOSAL_EXCHANGE_RATE_NOTICE } : {}),
                 };
             });
             return { ...data, logo_url: await logoSource(actor, data.brand.logo_file_id) };
@@ -203,9 +206,9 @@ export function createProposalService(deps: { runWithActor?: typeof withActor; n
 
         async save(actor: Actor, input: unknown): Promise<ProposalDetail> {
             const parsed = saveProposalSchema.safeParse(input);
-            requireRole(actor, 'proposals:edit');
             if (!parsed.success) throw new CrmApiError('CRM_VALIDATION', 'Dados da proposta inválidos.');
             const change = parsed.data;
+            requireRole(actor, change.mode === 'create' ? 'proposals:create' : 'proposals:edit');
             return run(actor, async (tx) => {
                 if (change.mode === 'create') {
                     const deal = await writableDeal(actor, tx, change.deal_id, 'proposals:create');

@@ -67,6 +67,24 @@ describe.skipIf(!pgDsn)('proposals: versions, numbering, ownership and the froze
         expect(await audits(proposal.id)).toEqual(['proposal.created']);
     });
 
+    it('prices a USD opportunity proposal in BRL from the saved item exchange rate', async () => {
+        const deal = await opportunities.create(seller, { title: 'USD project', company: 'Synthetic company', currency: 'USD' });
+        const snapshot = await opportunities.mutateItems(seller, deal.id, { action: 'add', revision: deal.revision, item: {
+            name: 'Synthetic license', quantity: 2, pricing_model: 'one_time', is_optional: false, category: 'software',
+            parent_id: null, distributor_id: null, is_bid: false, is_usd: true, present_in_usd: true,
+            cost_cents: null, usd_cost_cents: 10_000, exchange_rate: '5.25', margin_bps: 2000, explicit_price_cents: null,
+        } });
+        expect(snapshot.value_cents).toBe(25_000);
+        const editor = await service.editor(seller, { deal_id: deal.id });
+        expect(editor.exchange_rate_notice).toMatch(/fornecedor.*no faturamento/);
+        expect(editor.items[0]).toMatchObject({ present_in_usd: false, unit_price_cents: 65_625 });
+        expect(Number(editor.items[0].exchange_rate)).toBe(5.25);
+        const saved = await createProposal(deal.id);
+        expect(saved).toMatchObject({ currency: 'BRL', total_cents: 131_250 });
+        expect(saved.document).toMatchObject({ currency: 'BRL', exchange_rate_notice: editor.exchange_rate_notice, items: editor.items });
+        expect((await service.get(seller, saved.id)).document).toEqual(saved.document);
+    });
+
     it('gives each Proposal a unique number, also under concurrency', async () => {
         const dealId = await dealWithItem();
         const created = await Promise.all([createProposal(dealId), createProposal(dealId), createProposal(dealId)]);
@@ -87,6 +105,9 @@ describe.skipIf(!pgDsn)('proposals: versions, numbering, ownership and the froze
 
     it('limits the Seller to their own Opportunities and Operations to won ones', async () => {
         const dealId = await dealWithItem();
+        expect(await service.list(seller, dealId)).toEqual([]);
+        expect((await opportunities.list(seller)).deals.find(({ id }) => id === dealId)?.proposal_access).toBe('editor');
+        expect((await opportunities.list(otherSeller)).deals.find(({ id }) => id === dealId)).toBeUndefined();
         const proposal = await createProposal(dealId);
         await expect(createProposal(dealId, otherSeller)).rejects.toMatchObject({ code: 'CRM_NOT_FOUND' });
         await expect(service.get(otherSeller, proposal.id)).rejects.toMatchObject({ code: 'CRM_NOT_FOUND' });
@@ -95,6 +116,10 @@ describe.skipIf(!pgDsn)('proposals: versions, numbering, ownership and the froze
         expect(await service.list(admin, dealId)).toHaveLength(1);
         await ops.query(`UPDATE deals SET stage='won',won_at=now() WHERE id=$1`, [dealId]);
         expect(await service.list(operations, dealId)).toHaveLength(1);
+        expect((await opportunities.list(operations)).deals.find(({ id }) => id === dealId)?.proposal_access).toBe('read');
+        await expect(service.get(operations, proposal.id)).resolves.toMatchObject({ id: proposal.id });
+        await expect(service.editor(operations, { deal_id: dealId })).rejects.toMatchObject({ code: 'CRM_FORBIDDEN' });
+        await expect(service.changeStatus(operations, proposal.id, { status: 'sent', revision: 1 })).rejects.toMatchObject({ code: 'CRM_FORBIDDEN' });
         await expect(createProposal(dealId)).rejects.toMatchObject({ code: 'CRM_CONFLICT' });
     });
 
