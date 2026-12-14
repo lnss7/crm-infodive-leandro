@@ -37,6 +37,7 @@ const deal: OpportunityRecord = {
     owner_id: '33333333-3333-4333-8333-333333333333', owner_name: 'Vendedor Sintético', account_id: null,
     title: 'Projeto Sintético', company: 'Empresa Sintética', description: '', stage: 'qualification', probability: 30,
     has_items: false, value_cents: 123456, currency: 'BRL', is_new_client: false, expected_close_date: '2026-12-20', won_at: null, lost_at: null, loss_reason: null, loss_notes: '',
+    cancelled_at: null, cancel_reason: null,
     stage_changed_at: '2026-11-01T12:00:00Z', days_in_stage: 39, is_stagnant: true, revision: 1,
     created_at: '2026-11-01T12:00:00Z', updated_at: '2026-11-01T12:00:00Z',
 };
@@ -44,6 +45,9 @@ const totals = [{ currency: 'BRL' as const, total_cents: 123456, weighted_cents:
 const snapshot = (deals: OpportunityRecord[]) => ({
     commission: { by_opportunity: { [deal.id]: 37920 }, projected_cents: 11376, won_cents: 56880 },
     deals, stages, total_count: deals.length, open_totals: totals,
+    stage_counts: Object.fromEntries(stages.map(stage => [
+        stage.id, deals.filter(row => row.stage === stage.id && !row.cancelled_at).length,
+    ])),
     stage_totals: { qualification: totals, proposal: [], negotiation: [], won: [], lost: [] },
 });
 const dropOn = (stage: string) => act(async () => {
@@ -202,6 +206,14 @@ describe('opportunities on the new database (Story 6.1)', () => {
         expect(await screen.findByRole('menuitem', { name: 'Clonar oportunidade' })).toBeInTheDocument();
         expect(screen.queryByRole('menuitem', { name: 'Marcar como perdida' })).toBeNull();
     });
+    it('shows a cancelled opportunity in Ganho without counting its card as a win', async () => {
+        mocks.get.mockResolvedValue(snapshot([{ ...deal, stage: 'won', cancelled_at: '2026-12-11T12:00:00Z' }]));
+        render(<PipelineClientPage />);
+        const column = await screen.findByRole('region', { name: 'Ganho: 0 oportunidades' });
+        expect(within(column).getByText(deal.title)).toBeInTheDocument();
+        expect(within(column).getByText('Cancelada')).toBeInTheDocument();
+    });
+
     it('lets the Admin cancel a won sale with a reason, sending the revision and the trimmed reason (FR-43)', async () => {
         const user = userEvent.setup(); mocks.permissions.add('settings:manage_organization');
         mocks.organization.mockResolvedValue({ allow_sale_cancellation: true });

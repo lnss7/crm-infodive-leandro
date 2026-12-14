@@ -77,6 +77,7 @@ export interface OrderRecord {
     deal_id: string | null;
     distributor_id: string | null;
     status: OrderStatus;
+    cancelled_at: string | null;
     /** Statuses this Order can move to, decided by the back. */
     next_statuses: OrderStatus[];
     billing_entity: OrderBillingEntity;

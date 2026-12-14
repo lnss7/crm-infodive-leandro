@@ -50,7 +50,7 @@ export async function readDashboardOperations(tx: ActorTransaction, actor: Actor
         .from(salesOrderInstallments).innerJoin(salesOrders, and(eq(salesOrders.id, salesOrderInstallments.sales_order_id),
             eq(salesOrders.organization_id, org)))
         .leftJoin(opportunities, visibleDeal)
-        .where(and(eq(salesOrderInstallments.organization_id, org), ownerFilter)).orderBy(salesOrderInstallments.id);
+        .where(and(eq(salesOrderInstallments.organization_id, org), isNull(salesOrders.cancelled_at), ownerFilter)).orderBy(salesOrderInstallments.id);
     // These two tables store amounts in BRL by contract.
     return {
         orders: orders.map(({ date, amount, ...row }) => ({ ...row, date: date.toISOString(),

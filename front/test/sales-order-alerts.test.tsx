@@ -12,12 +12,12 @@ vi.mock('@/components/sales/OrderExpandedDetails', () => ({ OrderExpandedDetails
 afterEach(cleanup);
 
 const order: OrderRecord = {
-    id: 'synthetic-order', deal_id: 'synthetic-deal', distributor_id: null, status: 'nf_emitida',
+    id: 'synthetic-order', deal_id: 'synthetic-deal', distributor_id: null, status: 'nf_emitida', cancelled_at: null,
     next_statuses: ['entregue', 'cliente_pagou', 'distribuidor_pagou'], billing_entity: 'infodive',
     total_cents: 12_345, currency: 'BRL', is_manual: false, revision: 2, billed_at: null, delivered_at: null,
     created_at: '2020-01-01T12:00:00Z', updated_at: '2020-01-01T12:00:00Z', invoice_number: null,
     deal: { title: 'Pedido sintético', customer: { name: 'Conta sintética' } }, seller_name: 'Vendedor sintético', commission_cents: 37_920,
-    items: [], installments: [], alerts: [],
+    commission_eligible: false, commission_payable: false, items: [], installments: [], alerts: [],
 };
 
 function renderOrders(orders: OrderRecord[], canEdit = true, onStatusUpdate = vi.fn()) {
@@ -60,6 +60,14 @@ describe('invoice actions of an order', () => {
         await screen.findByRole('menuitem', { name: 'Ver Parcelas/Detalhes' });
         return user;
     }
+
+    it('shows cancelled history without offering a transition or invoice upload', async () => {
+        renderOrders([{ ...order, cancelled_at: '2026-12-11T12:00:00Z', next_statuses: [] }]);
+        expect(screen.getByText('Cancelado')).toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: /Mudar para/ })).not.toBeInTheDocument();
+        await openActions();
+        expect(screen.queryByRole('menuitem', { name: 'Upload de NF' })).not.toBeInTheDocument();
+    });
 
     it('offers the upload only while the order has no invoice', async () => {
         renderOrders([order]);

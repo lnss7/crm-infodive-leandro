@@ -1,5 +1,6 @@
 import { addDays, addWeeks, format, isAfter, isSameWeek, startOfDay, startOfWeek } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
+import { isSaleActive } from '@crm/back/contracts/sale-cancellation';
 import type { OrderRecord } from '@/hooks/useSalesOrders';
 export type { SalesAlert as SalesRiskAlert } from '@crm/back/contracts/sales-alerts';
 
@@ -61,9 +62,10 @@ export interface SalesDashboardMetrics {
 }
 
 export function computeSalesDashboardMetrics(
-    orders: OrderRecord[],
+    records: OrderRecord[],
     referenceDate: Date = new Date(),
 ): SalesDashboardMetrics {
+    const orders = records.filter(isSaleActive);
     const totalSalesValue = orders.reduce((sum, o) => sum + o.total_cents, 0) / 100;
     const activeOrdersCount = orders.filter((o) => o.status !== 'comissao_paga').length;
     const completedOrdersCount = orders.filter((o) => o.status === 'comissao_paga').length;

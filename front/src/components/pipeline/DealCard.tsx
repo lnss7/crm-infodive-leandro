@@ -43,6 +43,12 @@ export function DealCard({ deal, index, draggable = false, onClick, actions, com
                             </div>
                         )}
 
+                        {deal.cancelled_at && (
+                            <div className="mb-1 rounded-[var(--radius-control)] bg-destructive-subtle px-2 py-0.5 ds-type-metadata-emphasis text-destructive-readable">
+                                Cancelada
+                            </div>
+                        )}
+
                         <div className="relative z-10 pl-1.5">
                             {/* Dedicated drag handle prevents nested interactive descendants:
                                 Space lifts/drops the card via dnd keyboard sensor, while

@@ -136,6 +136,12 @@ describe('attaching an invoice', () => {
         expect(orders.linkInvoice).not.toHaveBeenCalled();
     });
 
+    it('refuses to attach when cancellation happened before the Order lock', async () => {
+        orders.lockOrder.mockResolvedValue(order({ cancelled_at: now }));
+        await expect(attach()).rejects.toMatchObject({ code: 'CRM_INVALID_STATE', message: 'Este Pedido foi cancelado.' });
+        expect(orders.linkInvoice).not.toHaveBeenCalled();
+    });
+
     it('refuses a second invoice', async () => {
         orders.lockOrder.mockResolvedValue(order({ invoice_file_id: '99999999-9999-4999-8999-999999999999' }));
         await expect(attach()).rejects.toMatchObject({ code: 'CRM_CONFLICT', message: 'O Pedido já possui nota fiscal.' });

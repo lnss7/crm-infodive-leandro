@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useCallback } from 'react';
+import { isSaleActive } from '@crm/back/contracts/sale-cancellation';
 import { usePermissions } from '@/hooks/usePermissions';
 import { useSalesOrders, type OrderRecord, type OrderStatus } from '@/hooks/useSalesOrders';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
@@ -61,6 +62,7 @@ export default function SalesList({ initialTab = 'dashboard' }: { initialTab?: '
         );
     }
 
+    const sales = orders.filter(isSaleActive);
     return (
         <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
             <TabsList layout="workspace" aria-label="Seções de vendas">
@@ -71,8 +73,8 @@ export default function SalesList({ initialTab = 'dashboard' }: { initialTab?: '
                 <TabsTrigger value="orders" className="gap-2">
                     <Package className="w-4 h-4" />
                     Pedidos
-                    {orders.length > 0 && (
-                        <span className="ml-1 px-1.5 py-0.5 rounded-[var(--radius-control)] bg-surface-raised border border-border text-foreground text-metadata-ui font-semibold">{orders.length}</span>
+                    {sales.length > 0 && (
+                        <span className="ml-1 px-1.5 py-0.5 rounded-[var(--radius-control)] bg-surface-raised border border-border text-foreground text-metadata-ui font-semibold">{sales.length}</span>
                     )}
                 </TabsTrigger>
                 <TabsTrigger value="installments" className="gap-2">
@@ -102,8 +104,8 @@ export default function SalesList({ initialTab = 'dashboard' }: { initialTab?: '
             </TabsContent>
 
             <TabsContent value="installments">
-                <InstallmentsTab 
-                    orders={orders}
+                <InstallmentsTab
+                    orders={sales}
                     canEdit={can('installments:edit')}
                     onReload={loadOrders}
                 />

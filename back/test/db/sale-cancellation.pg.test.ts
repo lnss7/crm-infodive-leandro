@@ -3,6 +3,10 @@ import { sql } from 'drizzle-orm';
 import type { Pool } from 'pg';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { createActorDatabase, type Actor } from '../../src/db/actor';
+import { createDashboardService } from '../../src/services/DashboardService';
+import { createInvoiceService } from '../../src/services/InvoiceService';
+import { createOrdersService } from '../../src/services/OrderService';
+import { createSellerGoalsService } from '../../src/services/SellerGoalsService';
 import { createOpportunitiesService } from '../../src/services/OpportunitiesService';
 import { createOrganizationSettingsService } from '../../src/services/SettingsService';
 import { pgDsn, useFoundationDatabase } from './pg-harness';
@@ -26,20 +30,23 @@ describe.skipIf(!pgDsn)('sale cancellation (Story 13.9)', () => {
         return app.resolveActor({ authUserId: randomUUID(), msOid: randomUUID(), email });
     }
 
-    async function seedSale() {
-        const deal = await service.create(seller, { title: 'Synthetic project', company: 'Synthetic customer' });
+    async function seedSale(title = 'Synthetic project') {
+        const deal = await service.create(seller, { title, company: 'Synthetic customer' });
         const fileId = randomUUID();
         await ops.query(`INSERT INTO stored_files (id, organization_id, uploaded_by, entity_type, entity_id, category,
             file_name, object_key, content_type, size_bytes, status)
             VALUES ($1, $2, $3, 'deal', $4, 'ordem_compra', 'synthetic.pdf', $5, 'application/pdf', 10, 'active')`,
         [fileId, org, seller.userId, deal.id, `${org}/deal/${deal.id}/${fileId}-synthetic.pdf`]);
-        await ops.query(`UPDATE deals SET stage = 'won', won_at = $2, billing_type = 'direct',
+        await ops.query(`UPDATE deals SET stage = 'won', value = 200, won_at = $2, billing_type = 'direct',
             closing_evidence_file_id = $3 WHERE id = $1`, [deal.id, clock, fileId]);
+        await ops.query(`INSERT INTO opportunity_items (organization_id, deal_id, name, quantity, pricing_model,
+            is_optional, category, is_bid, cost_currency, present_in_usd, explicit_price, effective_cost, unit_price)
+            VALUES ($1, $2, 'Synthetic item', 1, 'one_time', false, 'services', false, 'BRL', false, 200, 100, 200)`, [org, deal.id]);
         const orders = await ops.query<{ id: string }>(`INSERT INTO sales_orders
-            (organization_id, deal_id, created_by, billing_entity, total, status, is_manual)
-            VALUES ($1, $2, $3, 'infodive', 100, 'pedido_gerado', false),
-                   ($1, $2, $3, 'infodive', 100, 'nf_emitida', true)
-            RETURNING id`, [org, deal.id, seller.userId]);
+            (organization_id, deal_id, created_by, billing_entity, total, status, is_manual, created_at)
+            VALUES ($1, $2, $3, 'infodive', 100, 'pedido_gerado', false, $4),
+                   ($1, $2, $3, 'infodive', 100, 'nf_emitida', true, $4)
+            RETURNING id`, [org, deal.id, seller.userId, clock]);
         await ops.query(`INSERT INTO sales_order_installments (organization_id, sales_order_id, amount, due_date)
             VALUES ($1, $2, 100, '2026-12-20')`, [org, orders.rows[1].id]);
         return deal.id;
@@ -70,6 +77,64 @@ describe.skipIf(!pgDsn)('sale cancellation (Story 13.9)', () => {
             FROM audit_events WHERE entity = 'deals' AND entity_id = $1 AND action = 'opportunity.cancelled'`, [dealId]);
         expect(audit).toMatchObject([{ organization_id: org, actor_id: admin.userId,
             before: { revision: 1 }, after: { revision: 2 } }]);
+    });
+
+    it('keeps cancelled records in history and reconciles active sales totals across the four views', async () => {
+        const activeId = await seedSale('Totals active');
+        const cancelledId = await seedSale('Totals cancelled');
+        await service.cancelSale(admin, cancelledId, input);
+        const pipeline = await service.list(admin, { quarters: ['2026-Q4'], search: 'Totals' });
+        expect(pipeline.deals).toEqual(expect.arrayContaining([
+            expect.objectContaining({ id: cancelledId, cancelled_at: clock.toISOString() }),
+        ]));
+        expect(pipeline.stage_counts.won).toBe(1);
+        expect(pipeline.stage_totals.won).toMatchObject([{ currency: 'BRL', total_cents: 20_000 }]);
+
+        const orders = createOrdersService({ runWithActor: app.withActor });
+        const activeOrders = await orders.list(admin, activeId);
+        const cancelledOrders = await orders.list(admin, cancelledId);
+        expect(cancelledOrders).toHaveLength(2);
+        for (const order of cancelledOrders) {
+            expect(order).toMatchObject({ cancelled_at: clock.toISOString(), next_statuses: [], alerts: [] });
+        }
+        const dashboard = createDashboardService({ runWithActor: app.withActor });
+        const workspace = await dashboard.workspace(admin, { quarters: ['2026-Q4'] });
+        expect(workspace.commercial).toMatchObject({ won: 1, revenue: [{ currency: 'BRL', total_cents: 20_000 }] });
+        expect(workspace.operations.orders.reduce((sum, order) => sum + order.count, 0)).toBe(2);
+        expect(workspace.operations.installments).toMatchObject([{ count: 1, total_cents: 10_000 }]);
+
+        const goals = createSellerGoalsService({ runWithActor: app.withActor });
+        await goals.create(admin, { seller_id: seller.userId, year: 2026, period: 'quarter', period_number: 4,
+            currency: 'BRL', target_cents: 100_000 });
+        const [goal] = await goals.list(admin, { year: 2026, seller_id: seller.userId });
+        expect(goal.achieved_cents).toBe(pipeline.stage_totals.won[0].total_cents);
+        expect(workspace.commercial?.revenue[0].total_cents).toBe(goal.achieved_cents);
+        expect(workspace.operations.orders.reduce((sum, order) => sum + order.total_cents, 0)).toBe(goal.achieved_cents);
+        expect(activeOrders.reduce((sum, order) => sum + order.total_cents, 0)).toBe(goal.achieved_cents);
+    });
+
+    it('rejects stage changes, invoice and receipt for an already cancelled Order', async () => {
+        const dealId = await seedSale();
+        await service.cancelSale(admin, dealId, input);
+        const orders = createOrdersService({ runWithActor: app.withActor });
+        const invoices = createInvoiceService({ runWithActor: app.withActor });
+        const all = await orders.list(admin, dealId);
+        const generated = all.find(row => row.status === 'pedido_gerado')!;
+        const installment = all.flatMap(row => row.installments)[0];
+        const refusal = { code: 'CRM_INVALID_STATE', message: 'Este Pedido foi cancelado.' };
+        await expect(orders.updateStatus(admin, generated.id, { revision: generated.revision, status: 'nf_emitida' }))
+            .rejects.toMatchObject(refusal);
+        await expect(invoices.requestUpload(admin, generated.id, { file_name: 'nfe.xml', content_type: 'application/xml', size_bytes: 20 }))
+            .rejects.toMatchObject(refusal);
+        await expect(invoices.attach(admin, generated.id, { revision: generated.revision, file_id: randomUUID() }))
+            .rejects.toMatchObject(refusal);
+        await expect(app.withActor(admin, tx => orders.registerPayment(admin, tx, installment.id, { amount_cents: 1 })))
+            .rejects.toMatchObject(refusal);
+        await expect(app.withActor(admin, tx => orders.createManual(admin, tx, {
+            deal_id: dealId, distributor_id: null, billing_entity: 'infodive',
+            items: [{ name: 'Synthetic item', sku: null, quantity: 1, unit_price_cents: 1, unit_cost_cents: 0 }],
+        }))).rejects.toMatchObject({ code: 'CRM_INVALID_STATE', message: 'A venda desta Oportunidade foi cancelada.' });
+        expect(await orders.list(admin, dealId)).toEqual(all);
     });
 
     it('refuses cancellation by the seller who owns the sale', async () => {

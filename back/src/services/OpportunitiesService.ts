@@ -1,3 +1,4 @@
+import { isSaleActive } from '../contracts/sale-cancellation';
 import { normalizeCasing } from '../contracts/string-utils';
 import { z } from 'zod';
 import { CrmApiError } from '../contracts/api-rpc';
@@ -91,14 +92,19 @@ export function createOpportunitiesService(deps: { runWithActor?: typeof withAct
                 const visible = (await opportunityRepository.listOpportunities(tx, { ownerId: scope === 'own' ? actor.userId : undefined, wonOnly: scope === 'won' })).map((row) => project(row, thresholds.opportunity_stagnation_days));
                 const deals = visible.filter((row) => matchesOpportunityPeriod(row, parsed.data.quarters)
                     && `${row.title} ${row.company}`.toLocaleLowerCase('pt-BR').includes(search));
-                const inStage = (stage: OpportunityStage) => totalOpportunities(deals.filter((row) => row.stage === stage));
-                const commissions = await calculateOpportunityCommissions(tx, deals.filter((row) => row.stage !== 'lost' && !row.cancelled_at)
+                const activeDeals = deals.filter(isSaleActive);
+                const byStage = Map.groupBy(activeDeals, (row) => row.stage);
+                const inStage = (stage: OpportunityStage) => totalOpportunities(byStage.get(stage) ?? []);
+                const count = (stage: OpportunityStage) => byStage.get(stage)?.length ?? 0;
+                const commissions = await calculateOpportunityCommissions(tx, activeDeals.filter((row) => row.stage !== 'lost')
                     .map((row) => ({ id: row.id, ownerId: row.owner_id, isNewAccount: row.is_new_client })));
                 const commission = { by_opportunity: Object.fromEntries(commissions), ...totalPredictedCommission(deals.map((row) => ({
                     stage: row.stage, probability: row.probability, commissionCents: commissions.get(row.id) ?? 0,
                 }))) };
                 return { commission, deals, stages: OPPORTUNITY_STAGES, total_count: visible.length,
                     open_totals: totalOpportunities(deals.filter((row) => isOpenOpportunity(row.stage))),
+                    stage_counts: { qualification: count('qualification'), proposal: count('proposal'),
+                        negotiation: count('negotiation'), won: count('won'), lost: count('lost') },
                     stage_totals: { qualification: inStage('qualification'), proposal: inStage('proposal'),
                         negotiation: inStage('negotiation'), won: inStage('won'), lost: inStage('lost') } };
             });

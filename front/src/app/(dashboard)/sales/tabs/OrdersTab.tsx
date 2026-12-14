@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import { toast } from 'sonner';
 import { getInvoiceDownloadUrl } from '@/api-clients/sales';
 import { type OrderRecord, type OrderStatus } from '@/hooks/useSalesOrders';
+import { isSaleActive } from '@crm/back/contracts/sale-cancellation';
 import { formatCurrency } from '@crm/back/contracts/format';
 import {
     CheckCircle2,
@@ -19,6 +20,7 @@ import {
     ShoppingBag,
     Truck,
     User,
+    XCircle,
     type LucideIcon,
 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
@@ -38,6 +40,10 @@ interface StatusVisualConfig {
     color: string;
     icon: LucideIcon;
 }
+
+const CANCELLED_STATUS: StatusVisualConfig = {
+    label: 'Cancelado', color: 'bg-destructive-subtle text-destructive-readable', icon: XCircle,
+};
 
 const ORDER_STATUS_SEQUENCE: readonly OrderStatus[] = [
     'pedido_gerado',
@@ -102,9 +108,9 @@ export function OrdersTab({
     const filteredOrders = orders.filter((order) => {
         const matchesStatus =
             !filterStatus ||
-            (filterStatus === 'active'
+            (isSaleActive(order) && (filterStatus === 'active'
                 ? order.status !== 'comissao_paga'
-                : order.status === filterStatus);
+                : order.status === filterStatus));
 
         const matchesSearch =
             !searchTerm ||
@@ -129,7 +135,7 @@ export function OrdersTab({
                 {ORDER_STATUS_SEQUENCE.map((statusKey) => {
                     const config = STATUS_CONFIG[statusKey];
                     const isSelected = filterStatus === statusKey;
-                    const count = orders.filter((o) => o.status === statusKey).length;
+                    const count = orders.filter((o) => isSaleActive(o) && o.status === statusKey).length;
 
                     return (
                         <div
@@ -183,8 +189,10 @@ export function OrdersTab({
                     <tbody className="divide-y divide-border">
                         {filteredOrders.length > 0 ? (
                             filteredOrders.map((order) => {
-                                const config = STATUS_CONFIG[order.status];
-                                const nextStatus = canEdit ? order.next_statuses[0] : undefined;
+                                const active = isSaleActive(order);
+                                const canAdvance = canEdit && active;
+                                const config = active ? STATUS_CONFIG[order.status] : CANCELLED_STATUS;
+                                const nextStatus = canAdvance ? order.next_statuses[0] : undefined;
 
                                 return (
                                     <React.Fragment key={order.id}>
@@ -249,7 +257,7 @@ export function OrdersTab({
                                                         Mudar para {STATUS_CONFIG[nextStatus].label}
                                                         <ChevronRight className="w-3 h-3" />
                                                     </Button>
-                                                ) : order.status === 'comissao_paga' ? (
+                                                ) : active && order.status === 'comissao_paga' ? (
                                                     <span className="text-metadata-ui text-muted-foreground ds-case-default font-semibold tracking-normal">Finalizado</span>
                                                 ) : null}
                                             </td>
@@ -272,7 +280,7 @@ export function OrdersTab({
                                                             icon: FileDown,
                                                             onAction: () => void openInvoice(order.id),
                                                         },
-                                                        canEdit && order.invoice_number === null && {
+                                                        canAdvance && order.invoice_number === null && {
                                                             label: 'Upload de NF',
                                                             icon: FileCheck,
                                                             onAction: () => setUploadOrderId(order.id),
@@ -282,7 +290,7 @@ export function OrdersTab({
                                                             icon: Coins,
                                                             onAction: () => setPayingOrderId(order.id),
                                                         },
-                                                        ...(canEdit
+                                                        ...(canAdvance
                                                             ? [
                                                                   ...order.next_statuses.map((statusOption, index) => ({
                                                                       label: STATUS_CONFIG[statusOption].label,
@@ -300,7 +308,7 @@ export function OrdersTab({
                                         {expandedOrderId === order.id && (
                                             <OrderExpandedDetails
                                                 order={order}
-                                                canEdit={canEditInstallments}
+                                                canEdit={active && canEditInstallments}
                                                 deliveryPermissions={deliveryPermissions}
                                                 onReload={onReload}
                                             />

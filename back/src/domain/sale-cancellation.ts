@@ -1,7 +1,13 @@
+import { CrmApiError } from '../contracts/api-rpc';
+import { isSaleActive } from '../contracts/sale-cancellation';
 import type { OrderStatus } from '../contracts/order';
 
 /** Orders the customer has already paid, in whole or in part: a sale with any of them cannot be cancelled (FR-43, D2). */
 const CUSTOMER_PAID_STATUSES: readonly OrderStatus[] = ['cliente_pagou', 'distribuidor_pagou', 'comissao_paga'];
+
+export function requireActiveOrder(order: { cancelled_at: Date | null }) {
+    if (!isSaleActive(order)) throw new CrmApiError('CRM_INVALID_STATE', 'Este Pedido foi cancelado.');
+}
 
 export const SALE_CANCELLATION_REASON_MAX = 500;
 

@@ -156,5 +156,6 @@ export interface OpportunitySnapshot {
     /** Records the actor can see before search and period filters. */
     total_count: number;
     open_totals: OpportunityTotals[];
+    stage_counts: Record<OpportunityStage, number>;
     stage_totals: Record<OpportunityStage, OpportunityTotals[]>;
 }

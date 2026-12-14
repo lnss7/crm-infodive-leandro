@@ -10,7 +10,7 @@ vi.mock('@/api-clients/sales', () => api);
 vi.mock('sonner', () => ({ toast }));
 
 const order = (change: Partial<OrderRecord> = {}): OrderRecord => ({
-    id: 'synthetic-order', deal_id: 'synthetic-deal', distributor_id: null, status: 'cliente_pagou', next_statuses: [],
+    id: 'synthetic-order', deal_id: 'synthetic-deal', distributor_id: null, status: 'cliente_pagou', cancelled_at: null, next_statuses: [],
     billing_entity: 'infodive', total_cents: 2_000_000, currency: 'BRL', is_manual: false, revision: 4, billed_at: null,
     delivered_at: null, created_at: '2026-12-01T12:00:00Z', updated_at: '2026-12-01T12:00:00Z', invoice_number: '45001',
     deal: { title: 'Pedido sintético', customer: { name: 'Conta sintética' } }, seller_name: 'Vendedor sintético',

@@ -16,7 +16,7 @@ const installment = (change: Partial<OrderInstallmentRecord> = {}): OrderInstall
     status: 'partial', ...change,
 });
 const order = (installments: OrderInstallmentRecord[], change: Partial<OrderRecord> = {}): OrderRecord => ({
-    id: 'synthetic-order', deal_id: null, distributor_id: null, status: 'nf_emitida', next_statuses: [],
+    id: 'synthetic-order', deal_id: null, distributor_id: null, status: 'nf_emitida', cancelled_at: null, next_statuses: [],
     billing_entity: 'infodive', total_cents: 33_334, currency: 'BRL', is_manual: false, revision: 2, billed_at: null,
     delivered_at: null, created_at: '2026-12-01T12:00:00Z', updated_at: '2026-12-01T12:00:00Z', invoice_number: '45001',
     deal: { title: 'Pedido sintético', customer: { name: 'Conta sintética' } }, seller_name: null,
@@ -126,6 +126,14 @@ describe('order details', () => {
 });
 
 describe('receivables on the dashboard', () => {
+    it('excludes cancelled order value, count and installments from the sales overview', () => {
+        const cancelled = order([installment({ due_date: '2026-12-01' })], { cancelled_at: '2026-12-09T12:00:00Z' });
+        const reference = new Date('2026-12-10T12:00:00Z');
+        const active = order([]);
+        expect(computeSalesDashboardMetrics([active, cancelled], reference))
+            .toEqual(computeSalesDashboardMetrics([active], reference));
+    });
+
     it('counts only the balance still to be received', () => {
         const metrics = computeSalesDashboardMetrics([order([installment({ due_date: '2026-12-11' })])], new Date('2026-12-10T12:00:00Z'));
         expect(metrics.heatmapWeeks[0].amount).toBe(233.34);

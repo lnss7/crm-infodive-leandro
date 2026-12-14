@@ -223,10 +223,11 @@ export async function insertClosingOrder(
     return created;
 }
 
-/** What the Admin cancellation rule reads: each Order status and what the customer has paid so far, in cents. */
+/** Locks the Orders before checking payments so cancellation and Order writes serialize. */
 export async function listDealPaymentEvidence(tx: ActorTransaction, dealId: string) {
     const orders = await tx.select({ id: salesOrders.id, status: salesOrders.status })
-        .from(salesOrders).where(and(eq(salesOrders.organization_id, org), eq(salesOrders.deal_id, dealId)));
+        .from(salesOrders).where(and(eq(salesOrders.organization_id, org), eq(salesOrders.deal_id, dealId)))
+        .orderBy(salesOrders.id).for('update');
     if (!orders.length) return { statuses: [] as OrderStatus[], receivedCents: [] as number[] };
     const installments = await tx.select({ received: salesOrderInstallments.received_amount })
         .from(salesOrderInstallments).where(and(eq(salesOrderInstallments.organization_id, org),

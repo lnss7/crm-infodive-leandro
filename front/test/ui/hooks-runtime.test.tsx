@@ -108,7 +108,7 @@ function makeActivity(overrides: Partial<Activity> = {}): Activity {
 
 function makeSalesOrder(overrides: Partial<OrderRecord> = {}): OrderRecord {
     return {
-        id: 'so-1', deal_id: 'deal-1', distributor_id: null, status: 'pedido_gerado',
+        id: 'so-1', deal_id: 'deal-1', distributor_id: null, status: 'pedido_gerado', cancelled_at: null,
         next_statuses: ['nf_emitida'], billing_entity: 'infodive', total_cents: 4_000_000, currency: 'BRL',
         is_manual: false, revision: 1, billed_at: null, delivered_at: null, invoice_number: null,
         created_at: '2026-05-01T10:00:00Z', updated_at: '2026-05-01T10:00:00Z',

@@ -1,6 +1,8 @@
 import type { AlertThresholds } from '../contracts/alert-thresholds';
 import { CrmApiError } from '../contracts/api-rpc';
 import { ORDER_STATUS_LABELS, type CommissionPayment, type InstallmentPayment, type ManualOrderInput, type OrderRecord, type OrderStatusChange } from '../contracts/order';
+import { isSaleActive } from '../contracts/sale-cancellation';
+import { requireActiveOrder } from '../domain/sale-cancellation';
 import type { SalesAlert } from '../contracts/sales-alerts';
 import { ActorUnavailableError, withActor, type Actor, type ActorTransaction } from '../db/actor';
 import type { SalesOrderRow } from '../db/schema';
@@ -37,7 +39,7 @@ export function createOrdersService(deps: { runWithActor?: typeof withActor; now
 
     /** An Order without an Opportunity has no owner, so no commission. */
     function commissionSubjects(rows: orderRepository.StoredOrder[]) {
-        return rows.flatMap(row => row.owner_id && !row.cancelled_at
+        return rows.flatMap(row => row.owner_id && isSaleActive(row)
             ? [{ id: row.id, ownerId: row.owner_id, isNewAccount: row.is_new_client === true, snapshot: row.commission_snapshot }] : []);
     }
 
@@ -55,13 +57,15 @@ export function createOrdersService(deps: { runWithActor?: typeof withActor; now
     }
 
     function project(row: orderRepository.StoredOrder, commissionCents: number | null, thresholds: AlertThresholds, instant: Date): OrderRecord {
+        const active = isSaleActive(row);
         const deal = row.deal_title === null ? null : { title: row.deal_title, customer: { name: row.customer_name ?? '' } };
         const createdAt = new Date(row.created_at).toISOString();
         const updatedAt = new Date(row.updated_at).toISOString();
         return {
             id: row.id, deal_id: row.deal_id, distributor_id: row.distributor_id, status: row.status,
-            next_statuses: nextOrderStatuses(row.status), billing_entity: row.billing_entity,
-            commission_eligible: isCommissionEligible(row.installments),
+            cancelled_at: row.cancelled_at ? new Date(row.cancelled_at).toISOString() : null,
+            next_statuses: active ? nextOrderStatuses(row.status) : [], billing_entity: row.billing_entity,
+            commission_eligible: active && isCommissionEligible(row.installments),
             commission_payable: isCommissionPayable(row, row.installments),
             total_cents: numericToCents(row.total), currency: 'BRL', is_manual: row.is_manual, revision: row.revision,
             invoice_number: row.invoice_number ?? null,
@@ -69,7 +73,7 @@ export function createOrdersService(deps: { runWithActor?: typeof withActor; now
             delivered_at: row.delivered_at ? new Date(row.delivered_at).toISOString() : null,
             created_at: createdAt, updated_at: updatedAt, deal, seller_name: row.seller_name,
             items: row.items, installments: row.installments, commission_cents: commissionCents,
-            alerts: row.status === 'comissao_paga' ? [] : calculateSalesAlerts([{
+            alerts: !active || row.status === 'comissao_paga' ? [] : calculateSalesAlerts([{
                 id: row.id, status: row.status, created_at: createdAt, updated_at: updatedAt,
                 billing_entity: row.billing_entity, installments: row.installments, deal,
             }], instant, thresholds),
@@ -86,6 +90,7 @@ export function createOrdersService(deps: { runWithActor?: typeof withActor; now
     async function lockCurrent(tx: ActorTransaction, id: string, revision: number): Promise<SalesOrderRow> {
         const order = await orderRepository.lockOrder(tx, id);
         if (!order) throw new CrmApiError('CRM_NOT_FOUND', 'Pedido não encontrado.');
+        requireActiveOrder(order);
         if (order.revision !== revision) throw new CrmApiError('CRM_CONFLICT');
         return order;
     }
@@ -93,6 +98,7 @@ export function createOrdersService(deps: { runWithActor?: typeof withActor; now
     async function lockInstallment(tx: ActorTransaction, id: string) {
         const locked = await orderRepository.lockInstallment(tx, id);
         if (!locked) throw new CrmApiError('CRM_NOT_FOUND', 'Parcela não encontrada.');
+        requireActiveOrder(locked.order);
         return locked;
     }
 
@@ -131,8 +137,10 @@ export function createOrdersService(deps: { runWithActor?: typeof withActor; now
             if (input.distributor_id && !await isDistributor(tx, input.distributor_id)) {
                 throw new CrmApiError('CRM_VALIDATION', 'Selecione um Distribuidor da organização.');
             }
-            if (input.deal_id && !await lockOpportunity(tx, input.deal_id)) {
-                throw new CrmApiError('CRM_VALIDATION', 'Oportunidade não encontrada.');
+            if (input.deal_id) {
+                const deal = await lockOpportunity(tx, input.deal_id);
+                if (!deal) throw new CrmApiError('CRM_VALIDATION', 'Oportunidade não encontrada.');
+                if (!isSaleActive(deal)) throw new CrmApiError('CRM_INVALID_STATE', 'A venda desta Oportunidade foi cancelada.');
             }
             return read(tx, await orderRepository.insertManualOrder(tx, input, totalOrderItems(input.items)));
         },

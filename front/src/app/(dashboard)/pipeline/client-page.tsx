@@ -36,6 +36,7 @@ const CELL = 'px-[var(--ds-table-cell-inline)] py-[var(--ds-table-cell-padding)]
 const EMPTY: OpportunitySnapshot = {
     commission: { by_opportunity: {}, projected_cents: 0, won_cents: 0 },
     deals: [], stages: [], total_count: 0, open_totals: [],
+    stage_counts: { qualification: 0, proposal: 0, negotiation: 0, won: 0, lost: 0 },
     stage_totals: { qualification: [], proposal: [], negotiation: [], won: [], lost: [] },
 };
 
@@ -269,7 +270,7 @@ function PipelineWorkspace() {
                                     <td className={CELL}>
                                         <span className="inline-flex items-center gap-2 text-muted-foreground">
                                             <span aria-hidden="true" className={`size-2 rounded-full ${STAGE_STYLES[deal.stage].accent}`} />
-                                            {snapshot.stages.find((stage) => stage.id === deal.stage)?.label}
+                                            {deal.cancelled_at ? 'Cancelada' : snapshot.stages.find((stage) => stage.id === deal.stage)?.label}
                                         </span>
                                         {deal.is_stagnant && <span className="block ds-type-metadata-emphasis text-destructive-readable">Estagnada · {deal.days_in_stage} dias na etapa</span>}
                                     </td>
@@ -293,14 +294,14 @@ function PipelineWorkspace() {
                             {snapshot.stages.map((stage) => {
                                 const stageDeals = snapshot.deals.filter((deal) => deal.stage === stage.id);
                                 return (
-                                    <section key={stage.id} data-qa-stage={stage.id} aria-label={`${stage.label}: ${stageDeals.length} oportunidades`} className="flex w-full shrink-0 flex-col xl:w-auto xl:grow xl:shrink xl:basis-[var(--ds-kanban-column-width)] xl:min-w-[var(--ds-kanban-column-min-width)]">
+                                    <section key={stage.id} data-qa-stage={stage.id} aria-label={`${stage.label}: ${snapshot.stage_counts[stage.id]} oportunidades`} className="flex w-full shrink-0 flex-col xl:w-auto xl:grow xl:shrink xl:basis-[var(--ds-kanban-column-width)] xl:min-w-[var(--ds-kanban-column-min-width)]">
                                         <header className="mb-2 flex min-w-0 flex-wrap items-start justify-between gap-2 rounded-[var(--radius-control)] border-b border-border bg-surface-subtle p-2">
                                             <div className="min-w-0">
                                                 <div className="flex items-center gap-2">
                                                     <span aria-hidden="true" data-qa-stage-dot="" className={`size-2 rounded-full ${STAGE_STYLES[stage.id].accent}`} />
                                                     <h3 className="ds-type-emphasis text-foreground">{stage.label}</h3>
                                                 </div>
-                                                <p className="mt-1 ds-type-label text-muted-foreground [overflow-wrap:anywhere]">{stageDeals.length} oportunidades</p>
+                                                <p className="mt-1 ds-type-label text-muted-foreground [overflow-wrap:anywhere]">{snapshot.stage_counts[stage.id]} oportunidades</p>
                                             </div>
                                             <span className="ds-type-emphasis text-foreground">{formatTotals(snapshot.stage_totals[stage.id], 'total_cents')}</span>
                                         </header>
