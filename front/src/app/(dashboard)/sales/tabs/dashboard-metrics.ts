@@ -82,7 +82,7 @@ export function computeSalesDashboardMetrics(
                   }, 0) /
                   ordersWithNF.length /
                   (1000 * 60 * 60 * 24)
-              ).toFixed(1)
+              ).toFixed(1).replace('.', ',')
             : '---';
 
     const pendingInvoicesCount = orders.filter((o) => o.status === 'pedido_gerado').length;

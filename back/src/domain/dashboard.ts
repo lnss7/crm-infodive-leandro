@@ -24,6 +24,8 @@ export interface DashboardOperationsRow {
     status: string;
     currency: DashboardCurrency;
     value_cents: number;
+    title?: string | null;
+    company?: string | null;
 }
 
 const currencies = ['BRL', 'USD'] as const;

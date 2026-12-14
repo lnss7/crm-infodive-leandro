@@ -108,7 +108,7 @@ export default function ProductsClientPage() {
         {
             label: "Fabricantes",
             value: existingBrands.length,
-            description: "Marcas e Vendors",
+            description: "Marcas e fabricantes",
             icon: Shield,
             color: "text-success-readable dark:text-success-readable",
             gradient: "from-success-subtle to-white dark:from-success/20",
@@ -117,8 +117,8 @@ export default function ProductsClientPage() {
         {
             label: "Média p/ Cat.",
             value: existingCategories.length > 0 
-                ? (initialProducts.length / existingCategories.length).toFixed(1) 
-                : '0.0',
+                ? (initialProducts.length / existingCategories.length).toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })
+                : '0,0',
             description: "Produtos por categoria",
             icon: Tag,
             color: "text-warning-readable dark:text-warning-readable",

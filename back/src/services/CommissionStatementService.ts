@@ -1,7 +1,7 @@
 import { CrmApiError } from '../contracts/api-rpc';
 import type { CommissionStatement, CommissionStatementEntry } from '../contracts/commission-statement';
 import { ActorUnavailableError, withActor, type Actor, type ActorTransaction } from '../db/actor';
-import { isCommissionEligible } from '../domain/commission-eligibility';
+import { isCommissionEligible, isCommissionPayable } from '../domain/commission-eligibility';
 import { OPEN_OPPORTUNITY_STAGES } from '../domain/opportunity';
 import { permissionScope } from '../domain/permission-matrix';
 import { listStatementPayments } from '../repositories/commission-payments-repository';
@@ -34,10 +34,19 @@ async function pendingEntries(tx: ActorTransaction, ownerId?: string): Promise<C
         unpaid.map((order) => ({ id: order.id, ownerId: order.ownerId, isNewAccount: order.is_new_client === true, snapshot: order.commission_snapshot })));
     return unpaid.flatMap((order) => {
         const amount = commissions.get(order.id);
+        const eligible = isCommissionEligible(order.installments);
+        const payable = isCommissionPayable(order, order.installments);
+        const payableReason = !eligible
+            ? 'Aguardando o pagamento da primeira parcela.'
+            : payable
+                ? 'Pode ser paga agora.'
+                : order.billing_entity === 'distributor'
+                    ? 'Aguardando o pagamento do distribuidor.'
+                    : 'Aguardando o pagamento do cliente.';
         return amount === undefined ? [] : [{
             id: order.id, status: isCommissionEligible(order.installments) ? 'eligible' as const : 'pending' as const, seller_name: order.seller_name, title: order.deal_title,
             customer_name: order.customer_name, date: new Date(order.created_at).toISOString(),
-            order_total_cents: numericToCents(order.total), amount_cents: amount,
+            order_total_cents: numericToCents(order.total), amount_cents: amount, payable_reason: payableReason,
         }];
     });
 }

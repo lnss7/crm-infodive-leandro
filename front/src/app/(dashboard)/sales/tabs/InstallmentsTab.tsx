@@ -7,7 +7,7 @@ import type { OrderInstallmentRecord } from '@crm/back/contracts/order';
 import { registerInstallmentPayment } from '@/api-clients/sales';
 import { InstallmentPaymentDialog } from '@/components/sales/InstallmentPaymentDialog';
 import { reverseInstallment } from '@/components/sales/reverse-installment';
-import { formatCurrency } from '@crm/back/contracts/format';
+import { formatCurrency, formatDate } from '@crm/back/contracts/format';
 import { toast } from 'sonner';
 import {
     CheckCircle2,
@@ -263,7 +263,7 @@ export function InstallmentsTab({ orders, canEdit, onReload }: InstallmentsTabPr
                                         <TableCell className="py-5">
                                             <div className={`flex items-center gap-2 text-metadata-ui font-semibold tracking-normal ds-case-default ${isOverdue ? 'text-destructive-readable' : 'text-muted-foreground'}`}>
                                                 <Calendar className="w-4 h-4 opacity-50" />
-                                                {new Date(i.due_date).toLocaleDateString()}
+                                                {formatDate(i.due_date)}
                                             </div>
                                         </TableCell>
                                         <TableCell className="py-5 text-right">

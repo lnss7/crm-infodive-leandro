@@ -60,6 +60,10 @@ describe('commission statement (Story 9.4)', () => {
             ['o-mine', 'pending', 37_920], ['o-other', 'eligible', 37_920],
             ['o-paid', 'paid', 12_345],
         ]);
+        expect(statement.entries.find((entry) => entry.id === 'o-other')).toMatchObject({
+            status: 'eligible',
+            payable_reason: 'Aguardando o pagamento do cliente.',
+        });
     });
 
     it('asks only for the own records of a Seller and drops any other that comes back', async () => {

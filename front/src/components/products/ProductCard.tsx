@@ -30,6 +30,7 @@ const iconMap: Record<string, LucideIcon> = {
 
 export function ProductCard({ product, onEdit, onDelete, onDuplicate }: ProductCardProps) {
     const Icon = iconMap[product.icon || 'Server'] || Package;
+    const categoryLabel = ({ Hardware: 'Hardware', Software: 'Software', Services: 'Serviços', Server: 'Servidores' } as Record<string, string>)[product.category] ?? product.category;
 
     return (
         <div className="bg-card p-3 rounded-[var(--radius-panel)] border border-border hover:border-primary/30 transition-all duration-300 group hover:-translate-y-1 hover:shadow-card-ui flex flex-col h-full relative overflow-hidden">
@@ -59,7 +60,7 @@ export function ProductCard({ product, onEdit, onDelete, onDuplicate }: ProductC
 
             <div className="mt-4 flex flex-wrap gap-1.5 relative z-10">
                 <Badge variant="outline" className="bg-surface-subtle text-foreground border-border text-metadata-ui font-bold ds-case-default tracking-normal px-1.5 py-0">
-                    {product.category}
+                    {categoryLabel}
                 </Badge>
                 {product.subcategory && (
                     <Badge variant="outline" className="bg-surface-subtle text-foreground border-border text-metadata-ui font-bold ds-case-default tracking-normal px-1.5 py-0">

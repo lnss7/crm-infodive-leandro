@@ -22,6 +22,36 @@ function request(body: unknown) {
 }
 
 describe('dashboard CSV download', () => {
+    it('exports order and installment status in Portuguese with deal and company names', async () => {
+        const readOperations = vi.fn().mockResolvedValue({
+            orders: [
+                { id: 'order-1', date: '2026-12-14T12:00:00Z', status: 'nf_emitida', currency: 'BRL',
+                    value_cents: 1_550_772, title: 'Proteção de Endpoints', company: 'Plenóxia Energia' },
+            ],
+            installments: [
+                { id: 'part-1', orderId: 'order-1', date: '2026-12-14', status: 'pending', currency: 'BRL',
+                    value_cents: 775_386, title: 'Proteção de Endpoints', company: 'Plenóxia Energia' },
+            ],
+        });
+        const service = createDashboardService({
+            runWithActor,
+            readCommercial: async () => ({ deals: [], products: [], tasks: [] }),
+            readOperations,
+        });
+        const api = createDashboardExportApi({ requestActor: async () => actor, service });
+        const response = await api(request({ quarters: [] }));
+        const bytes = new TextDecoder().decode(await response.arrayBuffer());
+        const [, ...records] = parsePriceListCsv(bytes, ';');
+        expect(records.find(([type]) => type === 'Pedido')).toEqual([
+            'Pedido', 'order-1', '', 'Proteção de Endpoints', 'Plenóxia Energia', '', 'NF emitida',
+            '2026-12-14', 'BRL', '15507,72', '', '', '',
+        ]);
+        expect(records.find(([type]) => type === 'Parcela')).toEqual([
+            'Parcela', 'part-1', 'order-1', 'Proteção de Endpoints', 'Plenóxia Energia', '', 'Pendente',
+            '2026-12-14', 'BRL', '7753,86', '', '', '',
+        ]);
+    });
+
     it('quotes fields and neutralizes all formula prefixes in exported cells', async () => {
         const dangerous = ['=texto', '+texto', '-texto', '@texto', '\ttexto', '\rtexto', '  =texto'];
         const readCommercial = vi.fn().mockResolvedValue({

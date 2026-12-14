@@ -110,6 +110,9 @@ export function CommissionStatement() {
                                 <TableCell className="text-right tabular-nums ds-type-emphasis">{formatCurrency(entry.amount_cents / 100)}</TableCell>
                                 <TableCell>
                                     <Badge variant="outline" className={STATUS[entry.status].badge}>{STATUS[entry.status].label}</Badge>
+                                    {entry.status === 'eligible' && entry.payable_reason && (
+                                        <p className="mt-1 max-w-56 ds-type-metadata text-muted-foreground">{entry.payable_reason}</p>
+                                    )}
                                 </TableCell>
                             </TableRow>
                         ))}

@@ -16,7 +16,7 @@ import { DocumentsTab } from '@/components/shared/DocumentsTab';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import type { OrderRecord } from '@/hooks/useSalesOrders';
-import { formatCurrency } from '@crm/back/contracts/format';
+import { formatCurrency, formatDate } from '@crm/back/contracts/format';
 
 interface OrderExpandedDetailsProps {
     order: OrderRecord;
@@ -59,7 +59,7 @@ export function OrderExpandedDetails({
                                             PARCELA {index + 1}
                                         </Badge>
                                         <span className={`text-metadata-ui font-mono font-bold ${inst.status === 'paid' ? 'text-success-readable' : 'text-primary'}`}>
-                                            {new Date(inst.due_date).toLocaleDateString('pt-BR', { timeZone: 'UTC' })}
+                                            {formatDate(inst.due_date)}
                                         </span>
                                     </div>
                                     <div className="text-section-title font-semibold text-foreground">

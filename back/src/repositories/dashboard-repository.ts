@@ -42,11 +42,13 @@ export async function readDashboardOperations(tx: ActorTransaction, actor: Actor
     const org = actor.organizationId;
     const visibleDeal = and(eq(opportunities.id, salesOrders.deal_id), eq(opportunities.organization_id, org));
     const ownerFilter = ownerId ? eq(opportunities.owner_id, ownerId) : undefined;
-    const orders = await tx.select({ id: salesOrders.id, status: salesOrders.status, date: salesOrders.created_at, amount: salesOrders.total })
+    const orders = await tx.select({ id: salesOrders.id, status: salesOrders.status, date: salesOrders.created_at, amount: salesOrders.total,
+        title: opportunities.title, company: opportunities.company })
         .from(salesOrders).leftJoin(opportunities, visibleDeal)
         .where(and(eq(salesOrders.organization_id, org), isNull(salesOrders.cancelled_at), ownerFilter)).orderBy(salesOrders.id);
     const installments = await tx.select({ id: salesOrderInstallments.id, orderId: salesOrderInstallments.sales_order_id,
-        status: salesOrderInstallments.status, date: salesOrderInstallments.due_date, amount: salesOrderInstallments.amount })
+        status: salesOrderInstallments.status, date: salesOrderInstallments.due_date, amount: salesOrderInstallments.amount,
+        title: opportunities.title, company: opportunities.company })
         .from(salesOrderInstallments).innerJoin(salesOrders, and(eq(salesOrders.id, salesOrderInstallments.sales_order_id),
             eq(salesOrders.organization_id, org)))
         .leftJoin(opportunities, visibleDeal)

@@ -16,6 +16,7 @@ export interface CommissionStatementEntry {
     date: string | null;
     order_total_cents: number | null;
     amount_cents: number;
+    payable_reason?: string | null;
 }
 
 export interface CommissionStatement {

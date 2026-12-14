@@ -70,6 +70,17 @@ const everything = {
 };
 
 describe('commission statement (Story 9.4)', () => {
+    it('explains what is still missing when a commission is eligible', async () => {
+        mocks.statement.mockResolvedValue({
+            statuses: ['eligible'],
+            entries: [line({ status: 'eligible', payable_reason: 'Aguardando o pagamento do cliente.' })],
+        });
+        render(<CommissionStatement />);
+        const row = await screen.findByRole('row', { name: /Projeto Sintético/ });
+        expect(within(row).getByText('Elegível')).toBeInTheDocument();
+        expect(within(row).getByText('Aguardando o pagamento do cliente.')).toBeInTheDocument();
+    });
+
     it('shows predicted, pending and paid lines with their amounts and no payment action', async () => {
         mocks.statement.mockResolvedValue(everything);
         render(<CommissionStatement />);

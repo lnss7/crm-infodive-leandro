@@ -12,7 +12,7 @@ const deal: DashboardDeal = {
     expected_close_date: '2027-03-30', loss_reason: null,
 };
 const order = { id: 'order', status: 'pedido_gerado' as const, date: '2027-04-01T02:59:00Z',
-    currency: 'BRL' as const, value_cents: 123 };
+    currency: 'BRL' as const, value_cents: 123, title: 'Pedido sintético', company: 'Empresa sintética' };
 const readOperations = async () => ({ orders: [order], installments: [{
     ...order, id: 'installment', orderId: order.id, status: 'pending' as const, date: '2027-04-01',
 }] });

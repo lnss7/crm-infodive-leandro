@@ -177,7 +177,7 @@ export default function CustomersClientPage({ initialAccounts }: CustomersClient
     return (
         <WorkspaceFrame>
             <PageHeader
-                title="Minhas Empresas"
+                title="Empresas"
                 description="Base de empresas, filiais, parceiros e fornecedores."
             >
                 <div className="flex flex-wrap gap-2">
@@ -231,14 +231,17 @@ export default function CustomersClientPage({ initialAccounts }: CustomersClient
                         {
                             label: 'Cidade Principal',
                             value: topCity || 'N/A',
-                            description: `${Array.from(new Set(accounts.map((c) => c.city).filter(Boolean))).length} cidades`,
+                            description: (() => {
+                                const count = Array.from(new Set(accounts.map((c) => c.city).filter(Boolean))).length;
+                                return `${count} ${count === 1 ? 'cidade' : 'cidades'}`;
+                            })(),
                             icon: MapPin,
                             tone: 'success',
                         },
                         {
                             label: 'Total de Contatos',
                             value: accounts.reduce((sum, c) => sum + (c.contacts?.length || 0), 0),
-                            description: `Média ${(accounts.length > 0 ? (accounts.reduce((sum, c) => sum + (c.contacts?.length || 0), 0) / accounts.length).toFixed(1) : 0)} por empresa`,
+                            description: `Média ${(accounts.length > 0 ? (accounts.reduce((sum, c) => sum + (c.contacts?.length || 0), 0) / accounts.length).toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) : '0,0')} por empresa`,
                             icon: User,
                             tone: 'warning',
                         },

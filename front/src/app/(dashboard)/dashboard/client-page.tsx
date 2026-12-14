@@ -20,7 +20,7 @@ import { reorderVisibleDashboardWidgets } from '@/lib/dashboard-layout';
 const installmentLabels = { pending: 'Pendente', partial: 'Parcial', paid: 'Paga' };
 
 function money({ currency, total_cents }: DashboardAmount) {
-    return new Intl.NumberFormat('pt-BR', { style: 'currency', currency }).format(total_cents / 100);
+    return new Intl.NumberFormat('pt-BR', { style: 'currency', currency }).format(total_cents / 100).replace(/\s/g, '\u00a0');
 }
 
 function amounts(values: DashboardAmount[]) {
@@ -95,7 +95,7 @@ function dashboardWidgets(workspace: DashboardWorkspace): DashboardWidget[] {
     if (!data) return operations;
     return [
         { id: 'stats', label: 'Estatísticas Principais', span: 'full', isVisible: true, content: <StatsGrid items={[
-            { label: 'Oportunidades', value: data.count, description: `${data.won} ganhas · ${data.lost} perdidas`, icon: Activity },
+            { label: 'Oportunidades', value: data.count, description: `${data.won} ${data.won === 1 ? 'ganha' : 'ganhas'} · ${data.lost} ${data.lost === 1 ? 'perdida' : 'perdidas'}`, icon: Activity },
             { label: 'Funil ativo', value: amounts(data.pipeline), description: 'Oportunidades em aberto', icon: CircleDollarSign },
             { label: 'Vendas ganhas', value: amounts(data.revenue), description: 'Valor das oportunidades ganhas', icon: TrendingUp },
             { label: 'Taxa de ganho', value: percent(data.winRateBps), description: 'Entre ganhas e perdidas', icon: Activity },
